@@ -1,0 +1,2531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#10182e" />
+  <title>Prism Arrows 3D — 2D, Cube & Layered Puzzle</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    :root {
+      --bg-from: #0d152b;
+      --bg-to: #1b2a4e;
+      --surface: rgba(20, 31, 56, 0.80);
+      --surface-border: rgba(148, 163, 184, 0.24);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #38bdf8;
+    }
+
+    body.theme-paper {
+      --bg-from: #f1f5f9;
+      --bg-to: #dbe4f0;
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-border: rgba(15, 23, 42, 0.14);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+    }
+
+    body.theme-slate {
+      --bg-from: #1e293b;
+      --bg-to: #334155;
+      --surface: rgba(30, 41, 59, 0.84);
+      --surface-border: rgba(226, 232, 240, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #38bdf8;
+    }
+
+    body.theme-sunset {
+      --bg-from: #22132b;
+      --bg-to: #3c1f45;
+      --surface: rgba(42, 22, 54, 0.82);
+      --surface-border: rgba(251, 146, 60, 0.28);
+      --text-main: #fff7ed;
+      --text-muted: #fed7aa;
+      --accent: #fb923c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 35%, var(--bg-to) 0%, var(--bg-from) 100%);
+      color: var(--text-main);
+      transition: background 0.3s ease, color 0.25s ease;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-wrap:active {
+      cursor: grabbing;
+    }
+
+    .glass {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .btn-tap {
+      transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.2s ease;
+    }
+
+    .btn-tap:active {
+      transform: scale(0.93);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.88) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatPulse {
+      0%, 100% { transform: translateY(0); opacity: 0.92; }
+      50% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .animate-float {
+      animation: floatPulse 2.4s ease-in-out infinite;
+    }
+
+    .safe-top {
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="theme-neon">
+
+  <!-- Full-bleed 3D/2D WebGL Canvas -->
+  <div id="canvas-wrap" aria-label="Arrow Puzzle Game Board"></div>
+
+  <!-- Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none safe-top px-3 sm:px-5">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <!-- Level Pill -->
+      <button id="btn-levels" class="pointer-events-auto glass btn-tap rounded-2xl px-3 py-2 flex items-center gap-2 shadow-lg">
+        <div class="w-8 h-8 rounded-xl bg-sky-500/25 border border-sky-400/40 flex items-center justify-center text-sky-400 font-extrabold text-sm" id="hud-level-num">1</div>
+        <div class="text-left leading-tight">
+          <div class="text-[10px] uppercase tracking-wider font-semibold opacity-75" id="hud-mode-label">Cube · Clear</div>
+          <div class="text-xs sm:text-sm font-bold flex items-center gap-1">
+            <span id="hud-level-name">Warmup</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-65"></i>
+          </div>
+        </div>
+      </button>
+
+      <!-- Progress & Streak -->
+      <div class="pointer-events-auto glass rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-lg">
+        <div class="text-center leading-tight">
+          <div class="text-[10px] uppercase tracking-wider font-semibold opacity-70" id="hud-items-label">Arrows</div>
+          <div class="text-xs sm:text-sm font-extrabold tabular-nums" id="hud-remaining">0 / 0</div>
+        </div>
+        <div class="w-px h-6 bg-current opacity-15"></div>
+        <div class="text-center leading-tight">
+          <div class="text-[10px] uppercase tracking-wider font-semibold opacity-70">Streak</div>
+          <div class="text-xs sm:text-sm font-extrabold tabular-nums text-amber-400" id="hud-streak">0</div>
+        </div>
+      </div>
+
+      <!-- Sound & Help -->
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button id="btn-sound" class="glass btn-tap w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shadow-lg" aria-label="Toggle sound" title="Toggle Sound">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-help" class="glass btn-tap w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shadow-lg" aria-label="How to play" title="How to Play">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mode Switcher & Orientation Bearing -->
+    <div class="max-w-lg mx-auto mt-2 flex items-center justify-between gap-2">
+      <div class="pointer-events-auto glass rounded-2xl p-1 flex items-center gap-1 shadow-md">
+        <button data-mode="2d" class="mode-tab btn-tap px-3 py-1 rounded-xl text-xs font-bold transition-all">2D Grid</button>
+        <button data-mode="cube" class="mode-tab btn-tap px-3 py-1 rounded-xl text-xs font-bold transition-all">3D Cube</button>
+        <button data-mode="layers" class="mode-tab btn-tap px-3 py-1 rounded-xl text-xs font-bold transition-all">Layers</button>
+      </div>
+
+      <!-- Orientation Bearing Indicator (3D modes) -->
+      <div id="bearing-badge" class="pointer-events-none glass rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-bold shadow-md">
+        <span id="bearing-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+        <span id="bearing-text" class="tracking-wide uppercase opacity-90">FRONT</span>
+      </div>
+    </div>
+
+    <!-- Objective Banner (Red Arrow / Red Core mode) -->
+    <div id="objective-banner" class="hidden max-w-xs mx-auto mt-2 pointer-events-none">
+      <div class="glass rounded-full px-3.5 py-1 flex items-center justify-center gap-2 text-xs font-bold shadow-md border-rose-500/45">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]"></span>
+        <span class="text-rose-400" id="objective-text">Goal: Free the Red Arrow!</span>
+      </div>
+    </div>
+
+    <!-- Subtle Progress Bar -->
+    <div class="max-w-lg mx-auto mt-2 px-0.5">
+      <div class="h-1.5 w-full rounded-full bg-slate-500/25 overflow-hidden">
+        <div id="hud-progress-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Toast / Feedback -->
+  <div id="toast" class="fixed top-36 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="glass rounded-full px-4 py-1.5 text-xs font-bold shadow-xl flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+      <span id="toast-text">Drag to rotate · Tap to release</span>
+    </div>
+  </div>
+
+  <!-- First-time gesture cue -->
+  <div id="gesture-cue" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-500">
+    <div class="glass rounded-full px-4 py-1.5 text-xs font-semibold opacity-95 animate-float flex items-center gap-2 shadow-lg">
+      <i data-lucide="hand" class="w-3.5 h-3.5 text-sky-400"></i>
+      <span id="gesture-cue-text">Drag to spin · Pinch to zoom · Tap arrow</span>
+    </div>
+  </div>
+
+  <!-- Bottom Thumb Dock -->
+  <nav class="fixed bottom-0 left-0 right-0 z-20 pointer-events-none safe-bottom px-3 sm:px-5">
+    <div class="max-w-md mx-auto pointer-events-auto glass rounded-3xl p-1.5 shadow-2xl flex items-center justify-around gap-1">
+      <button id="btn-hint" class="btn-tap flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-2xl hover:bg-white/10">
+        <i data-lucide="sparkles" class="w-5 h-5 text-amber-400 mb-0.5"></i>
+        <span class="text-[11px] font-semibold opacity-90">Hint</span>
+      </button>
+
+      <button id="btn-reset" class="btn-tap flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-2xl hover:bg-white/10">
+        <i data-lucide="rotate-ccw" class="w-5 h-5 text-sky-400 mb-0.5"></i>
+        <span class="text-[11px] font-semibold opacity-90">Reset</span>
+      </button>
+
+      <button id="btn-customize" class="btn-tap flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-2xl hover:bg-white/10">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5 text-violet-400 mb-0.5"></i>
+        <span class="text-[11px] font-semibold opacity-90">Custom</span>
+      </button>
+
+      <button id="btn-theme" class="btn-tap flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-2xl hover:bg-white/10">
+        <i data-lucide="palette" class="w-5 h-5 text-fuchsia-400 mb-0.5"></i>
+        <span class="text-[11px] font-semibold opacity-90" id="theme-label">Neon+</span>
+      </button>
+
+      <button id="btn-center" class="btn-tap flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-2xl hover:bg-white/10">
+        <i data-lucide="compass" class="w-5 h-5 text-emerald-400 mb-0.5"></i>
+        <span class="text-[11px] font-semibold opacity-90">Angle</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Level Complete Modal -->
+  <div id="modal-win" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass animate-pop rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-400 to-sky-500 flex items-center justify-center shadow-lg shadow-sky-500/30">
+        <i data-lucide="trophy" class="w-8 h-8 text-white"></i>
+      </div>
+      <div class="text-xs uppercase tracking-widest font-bold text-emerald-400 mb-1" id="win-subtitle">Stage Cleared!</div>
+      <h2 class="text-2xl font-black mb-2" id="win-title">Level 1 Complete</h2>
+
+      <div class="flex items-center justify-center gap-2 my-3" id="win-stars"></div>
+
+      <div class="grid grid-cols-3 gap-2 my-4">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+          <div class="text-[10px] uppercase opacity-65 font-semibold">Moves</div>
+          <div class="text-base font-extrabold tabular-nums" id="win-moves">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+          <div class="text-[10px] uppercase opacity-65 font-semibold">Mistakes</div>
+          <div class="text-base font-extrabold tabular-nums" id="win-mistakes">0</div>
+        </div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+          <div class="text-[10px] uppercase opacity-65 font-semibold">Time</div>
+          <div class="text-base font-extrabold tabular-nums" id="win-time">0s</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5 mt-4">
+        <button id="btn-next-level" class="btn-tap w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2">
+          <span>Next Stage</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-replay-level" class="btn-tap w-full py-2.5 rounded-2xl bg-white/10 font-bold text-xs opacity-90">
+          Replay Stage
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Picker Modal (30 Levels per Mode + Escalating Endless) -->
+  <div id="modal-levels" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass animate-pop rounded-3xl max-w-md w-full max-h-[82dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <div>
+          <h2 class="text-lg font-extrabold" id="levels-modal-title">3D Cube Levels (1–30)</h2>
+          <p class="text-xs opacity-70">Progressive challenge — every stage 100% solvable</p>
+        </div>
+        <button id="btn-close-levels" class="btn-tap w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="levels-grid" class="p-4 overflow-y-auto grid grid-cols-3 gap-2.5"></div>
+      <div class="p-3 border-t border-white/10 flex items-center justify-between gap-2">
+        <button id="btn-endless" class="btn-tap w-full py-3 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-sky-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md">
+          <i data-lucide="shuffle" class="w-4 h-4"></i>
+          <span>Start Escalating Endless Stage</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize & Difficulty Modal -->
+  <div id="modal-custom" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass animate-pop rounded-3xl max-w-md w-full max-h-[86dvh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-violet-400"></i>
+            <span>Customize Game</span>
+          </h2>
+          <p class="text-xs opacity-70">Tune mode, size, difficulty & visual clarity</p>
+        </div>
+        <button id="btn-close-custom" class="btn-tap w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- Mode -->
+        <div>
+          <div class="font-bold uppercase tracking-wider opacity-70 mb-2">Game Mode</div>
+          <div class="grid grid-cols-3 gap-2" id="custom-mode-group">
+            <button data-val="2d" class="custom-opt-mode btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">2D Grid</button>
+            <button data-val="cube" class="custom-opt-mode btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">3D Cube</button>
+            <button data-val="layers" class="custom-opt-mode btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Layered 3D</button>
+          </div>
+        </div>
+
+        <!-- Difficulty -->
+        <div>
+          <div class="font-bold uppercase tracking-wider opacity-70 mb-2">Difficulty (Density & Complexity)</div>
+          <div class="grid grid-cols-3 gap-2" id="custom-diff-group">
+            <button data-val="standard" class="custom-opt-diff btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Standard</button>
+            <button data-val="hard" class="custom-opt-diff btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Hard</button>
+            <button data-val="expert" class="custom-opt-diff btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Expert</button>
+          </div>
+        </div>
+
+        <!-- Board / Cube Size -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold uppercase tracking-wider opacity-70">Board / Structure Size</span>
+            <span id="custom-size-readout" class="font-extrabold text-sky-400">5×5</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2" id="custom-size-group"></div>
+        </div>
+
+        <!-- Objective -->
+        <div>
+          <div class="font-bold uppercase tracking-wider opacity-70 mb-2">Objective</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-val="clear" class="custom-opt-obj btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Clear Everything</button>
+            <button data-val="red" class="custom-opt-obj btn-tap py-2.5 rounded-xl font-bold border border-white/15 bg-white/5">Free the Red Target</button>
+          </div>
+        </div>
+
+        <!-- Visual Clarity Toggles -->
+        <div class="pt-1 space-y-2.5 border-t border-white/10">
+          <div class="flex items-center justify-between py-1">
+            <div>
+              <div class="font-bold text-sm">Distinct Face & Layer Shades</div>
+              <div class="opacity-65 text-[11px]">Subtle color-coded faces so you never lose your bearings</div>
+            </div>
+            <button id="toggle-face-tints" class="btn-tap w-12 h-7 rounded-full p-1 transition-colors bg-sky-500 flex items-center" aria-label="Toggle face tints">
+              <span class="w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-white/10">
+        <button id="btn-launch-custom" class="btn-tap w-full py-3.5 rounded-2xl bg-gradient-to-r from-violet-500 to-sky-500 text-white font-extrabold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span>Play Custom Puzzle</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How To Play Modal -->
+  <div id="modal-help" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="glass animate-pop rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <i data-lucide="box" class="w-5 h-5 text-sky-400"></i>
+          <span>How to Play</span>
+        </h2>
+        <button id="btn-close-help" class="btn-tap w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center" aria-label="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <ul class="space-y-3 text-xs leading-relaxed opacity-90">
+        <li class="flex gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-lg bg-sky-500/20 text-sky-400 font-extrabold flex items-center justify-center">1</span>
+          <span><strong>2D Grid:</strong> Tap any arrow with an open line to the board edge. No spinning required—pure logic!</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-lg bg-emerald-500/20 text-emerald-400 font-extrabold flex items-center justify-center">2</span>
+          <span><strong>3D Cube:</strong> Drag to spin, pinch to zoom (locked so it won't spin away). Each face is shaded differently and tracked by the top bearing pill.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-lg bg-violet-500/20 text-violet-400 font-extrabold flex items-center justify-center">3</span>
+          <span><strong>Layered 3D:</strong> Built from stacked mini-cubes. Tap any cube whose embossed arrow points into open space—blocks fly away to uncover the inner layers!</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="w-6 h-6 shrink-0 rounded-lg bg-amber-500/20 text-amber-400 font-extrabold flex items-center justify-center">4</span>
+          <span>Use <strong>Custom</strong> to choose difficulty, board size, and Clear All vs. Free Red Target, or tap <strong>Hint</strong> anytime.</span>
+        </li>
+      </ul>
+      <button id="btn-got-it" class="btn-tap mt-5 w-full py-3 rounded-2xl bg-sky-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25">
+        Got it — Let's Play
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. THEMES (Brighter Dark Mode + Distinct 6-Face Tints + Layer Shell Palettes)
+      // =========================================================================
+      const THEMES = [
+        {
+          id: 'neon',
+          label: 'Neon+',
+          bodyClass: 'theme-neon',
+          cubeColor: 0x1b2b4d,
+          // Distinct subtle shades for +Z, -Z, +X, -X, +Y, -Y so you always know which face you're viewing
+          faceColors: [0x1e335c, 0x262952, 0x183a52, 0x2a244f, 0x233d6b, 0x162440],
+          faceAccentDots: ['#38bdf8', '#a78bfa', '#2dd4bf', '#f472b6', '#60a5fa', '#94a3b8'],
+          cubeEdgeColor: 0x60a5fa,
+          gridColor: 0x3b5b96,
+          boardBg: 0x162442,
+          palette: [0x38bdf8, 0x22d3ee, 0xc084fc, 0xfde047, 0x4ade80, 0xfb923c],
+          layerShells: [0x38bdf8, 0xa855f7, 0xfacc15], // outer -> mid -> inner core
+          layerArrowColor: 0xffffff,
+          redColor: 0xff2e63,
+          emissiveStrength: 0.42,
+          bgHex: '#0d152b',
+          ambientIntensity: 1.05,
+          hemiIntensity: 0.65,
+          dirIntensity: 1.0
+        },
+        {
+          id: 'slate',
+          label: 'Slate',
+          bodyClass: 'theme-slate',
+          cubeColor: 0x334155,
+          faceColors: [0x3b4c63, 0x434866, 0x2e515c, 0x4c4461, 0x475a75, 0x2a3647],
+          faceAccentDots: ['#7dd3fc', '#c4b5fd', '#5eead4', '#f9a8d4', '#93c5fd', '#cbd5e1'],
+          cubeEdgeColor: 0x94a3b8,
+          gridColor: 0x64748b,
+          boardBg: 0x283548,
+          palette: [0x38bdf8, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa, 0xfb923c],
+          layerShells: [0x60a5fa, 0x34d399, 0xfbbf24],
+          layerArrowColor: 0x0f172a,
+          redColor: 0xf43f5e,
+          emissiveStrength: 0.28,
+          bgHex: '#1e293b',
+          ambientIntensity: 1.15,
+          hemiIntensity: 0.7,
+          dirIntensity: 0.95
+        },
+        {
+          id: 'paper',
+          label: 'Paper',
+          bodyClass: 'theme-paper',
+          cubeColor: 0xffffff,
+          faceColors: [0xf8fafc, 0xf1f5f9, 0xecfeff, 0xf5f3ff, 0xeff6ff, 0xe2e8f0],
+          faceAccentDots: ['#0284c7', '#6366f1', '#0d9488', '#db2777', '#2563eb', '#64748b'],
+          cubeEdgeColor: 0x94a3b8,
+          gridColor: 0xcbd5e1,
+          boardBg: 0xf8fafc,
+          palette: [0x0f172a, 0x0284c7, 0x4f46e5, 0x0d9488, 0xd97706, 0x2563eb],
+          layerShells: [0x38bdf8, 0x818cf8, 0xf59e0b],
+          layerArrowColor: 0x0f172a,
+          redColor: 0xe11d48,
+          emissiveStrength: 0.08,
+          bgHex: '#e2e8f0',
+          ambientIntensity: 1.15,
+          hemiIntensity: 0.65,
+          dirIntensity: 0.75
+        },
+        {
+          id: 'sunset',
+          label: 'Dusk',
+          bodyClass: 'theme-sunset',
+          cubeColor: 0x351b3d,
+          faceColors: [0x3d1e47, 0x471d3d, 0x2e234d, 0x4a243b, 0x4c2857, 0x291430],
+          faceAccentDots: ['#fb923c', '#f472b6', '#c084fc', '#fbbf24', '#fda4af', '#a78bfa'],
+          cubeEdgeColor: 0xfb923c,
+          gridColor: 0x6b3275,
+          boardBg: 0x2e1736,
+          palette: [0xfb923c, 0xf472b6, 0xfde047, 0xc084fc, 0x2dd4bf, 0x38bdf8],
+          layerShells: [0xfb923c, 0xe879f9, 0xfde047],
+          layerArrowColor: 0x1e0f24,
+          redColor: 0xff1e56,
+          emissiveStrength: 0.38,
+          bgHex: '#22132b',
+          ambientIntensity: 1.05,
+          hemiIntensity: 0.65,
+          dirIntensity: 0.95
+        }
+      ];
+
+      // 6 Cube Face Orthonormal Bases
+      const FACES = [
+        { name: 'FRONT', n: new THREE.Vector3( 0,  0,  1), r: new THREE.Vector3( 1,  0,  0), u: new THREE.Vector3( 0,  1,  0) },
+        { name: 'BACK',  n: new THREE.Vector3( 0,  0, -1), r: new THREE.Vector3(-1,  0,  0), u: new THREE.Vector3( 0,  1,  0) },
+        { name: 'RIGHT', n: new THREE.Vector3( 1,  0,  0), r: new THREE.Vector3( 0,  0, -1), u: new THREE.Vector3( 0,  1,  0) },
+        { name: 'LEFT',  n: new THREE.Vector3(-1,  0,  0), r: new THREE.Vector3( 0,  0,  1), u: new THREE.Vector3( 0,  1,  0) },
+        { name: 'TOP',   n: new THREE.Vector3( 0,  1,  0), r: new THREE.Vector3( 1,  0,  0), u: new THREE.Vector3( 0,  0, -1) },
+        { name: 'BOT',   n: new THREE.Vector3( 0, -1,  0), r: new THREE.Vector3( 1,  0,  0), u: new THREE.Vector3( 0,  0,  1) }
+      ];
+
+      // BoxGeometry material order in Three.js: +X, -X, +Y, -Y, +Z, -Z
+      const BOX_MAT_FACE_INDEX = [2, 3, 4, 5, 0, 1];
+
+      const DIRS_2D = [
+        { du:  1, dv:  0 },
+        { du:  0, dv:  1 },
+        { du: -1, dv:  0 },
+        { du:  0, dv: -1 }
+      ];
+
+      const DIRS_3D = [
+        { dx:  1, dy:  0, dz:  0, vec: new THREE.Vector3( 1,  0,  0) },
+        { dx: -1, dy:  0, dz:  0, vec: new THREE.Vector3(-1,  0,  0) },
+        { dx:  0, dy:  1, dz:  0, vec: new THREE.Vector3( 0,  1,  0) },
+        { dx:  0, dy: -1, dz:  0, vec: new THREE.Vector3( 0, -1,  0) },
+        { dx:  0, dy:  0, dz:  1, vec: new THREE.Vector3( 0,  0,  1) },
+        { dx:  0, dy:  0, dz: -1, vec: new THREE.Vector3( 0,  0, -1) }
+      ];
+
+      const CUBE_HALF = 1.0;
+
+      // =========================================================================
+      // 2. 30 PROGRESSIVE LEVELS PER MODE (Starting Engaging & Escalating Steadily!)
+      // =========================================================================
+      const LEVEL_NAMES = [
+        'Opening Move', 'Crossfire', 'Crimson Lock', 'Corner Twist', 'Tight Weave',
+        'Signal Break', 'Double Knot', 'Edge Runner', 'Core Escape', 'Circuit Jam',
+        'Labyrinth', 'Red Vault', 'Interlock', 'Gridlock', 'Deep Signal',
+        'Cascade', 'Prism Knot', 'Crimson Trap', 'Overdrive', 'Tangled Web',
+        'Vault Core', 'Hypergrid', 'Chain Link', 'Red Citadel', 'Matrix Shift',
+        'Vortex', 'Crimson Peak', 'Apex Weave', 'Quantum Cube', 'Grandmaster'
+      ];
+
+      function buildLevelList(gameMode) {
+        const list = [];
+        for (let i = 1; i <= 30; i++) {
+          const objective = (i % 3 === 0) ? 'red' : 'clear';
+          const seed = (gameMode === '2d' ? 5000 : gameMode === 'cube' ? 1000 : 9000) + i * 137;
+          let grid, targetCount, maxLen;
+
+          if (gameMode === '2d') {
+            grid = i <= 4 ? 5 : i <= 10 ? 6 : i <= 18 ? 7 : i <= 24 ? 8 : 9;
+            const totalCells = grid * grid;
+            targetCount = Math.floor(totalCells * (0.34 + Math.min(0.14, i * 0.005)));
+            maxLen = i <= 6 ? 5 : i <= 16 ? 6 : 8;
+          } else if (gameMode === 'cube') {
+            // Start at engaging 4x4 on Level 1, scale up to dense 5x5 and 6x6!
+            grid = i <= 8 ? 4 : i <= 20 ? 5 : 6;
+            const facesCells = 6 * grid * grid;
+            const density = 0.23 + Math.min(0.13, i * 0.0045);
+            targetCount = Math.floor(facesCells * density);
+            maxLen = i <= 6 ? 5 : i <= 16 ? 6 : 7;
+          } else {
+            // Layered 3D blocks: 3x3x3 -> 4x4x4 -> 5x5x5
+            grid = i <= 6 ? 3 : i <= 20 ? 4 : 5;
+            // Carve slight shape variation on early levels, full dense cubes later
+            const fillRatio = i <= 3 ? 0.78 : i <= 10 ? 0.88 : i <= 20 ? 0.94 : 1.0;
+            targetCount = Math.max(18, Math.floor(grid * grid * grid * fillRatio));
+            maxLen = 1;
+          }
+
+          list.push({
+            id: i,
+            gameMode,
+            name: LEVEL_NAMES[i - 1],
+            grid,
+            objective,
+            seed,
+            targetCount,
+            maxLen,
+            isEndless: false,
+            isCustom: false
+          });
+        }
+        return list;
+      }
+
+      const MODE_LEVELS = {
+        '2d': buildLevelList('2d'),
+        'cube': buildLevelList('cube'),
+        'layers': buildLevelList('layers')
+      };
+
+      // =========================================================================
+      // 3. SEEDED PRNG & STORAGE
+      // =========================================================================
+      function mulberry32(a) {
+        return function () {
+          let t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem('prism_arrows_3d_save_v2');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.unlockedByMode) return parsed;
+          }
+        } catch (e) {}
+        return {
+          mode: 'cube',
+          unlockedByMode: { '2d': 1, 'cube': 1, 'layers': 1 },
+          starsByMode: { '2d': {}, 'cube': {}, 'layers': {} },
+          endlessCount: { '2d': 1, 'cube': 1, 'layers': 1 },
+          themeIndex: 0,
+          faceTints: true,
+          muted: false,
+          custom: { mode: 'cube', diff: 'hard', size: 5, objective: 'clear' }
+        };
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem('prism_arrows_3d_save_v2', JSON.stringify(saveData));
+        } catch (e) {}
+      }
+
+      let saveData = loadProgress();
+
+      // =========================================================================
+      // 4. SOUND ENGINE (Web Audio API)
+      // =========================================================================
+      const Sound = {
+        ctx: null,
+        muted: Boolean(saveData.muted),
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        playClear(streak) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = [330, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+          const freq = notes[Math.min(streak, notes.length - 1)];
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq * 0.85, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.13);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        },
+        playBlocked() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(84, now + 0.11);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        },
+        playWin() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.08;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.15, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.54);
+          });
+        },
+        playHint() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          [587.33, 880].forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.07;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.12, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+          });
+        }
+      };
+
+      // =========================================================================
+      // 5. TOPOLOGY & GUARANTEED-SOLVABLE GENERATORS (2D, CUBE, LAYERED 3D)
+      // =========================================================================
+      function cellKey(f, u, v) { return `${f},${u},${v}`; }
+      function voxelKey(x, y, z) { return `${x},${y},${z}`; }
+
+      function coordForIndex(idx, N, half = CUBE_HALF) {
+        const cs = (2 * half) / N;
+        return -half + (idx + 0.5) * cs;
+      }
+
+      function cellToWorld(f, u, v, N, elev = 0) {
+        const face = FACES[f];
+        const cu = coordForIndex(u, N);
+        const cv = coordForIndex(v, N);
+        return new THREE.Vector3()
+          .addScaledVector(face.n, CUBE_HALF + elev)
+          .addScaledVector(face.r, cu)
+          .addScaledVector(face.u, cv);
+      }
+
+      function dirToWorld(f, d) {
+        const face = FACES[f];
+        const { du, dv } = DIRS_2D[d];
+        return new THREE.Vector3().addScaledVector(face.r, du).addScaledVector(face.u, dv);
+      }
+
+      function stepCellCube(f, u, v, d, N) {
+        const { du, dv } = DIRS_2D[d];
+        const nu = u + du;
+        const nv = v + dv;
+        if (nu >= 0 && nu < N && nv >= 0 && nv < N) {
+          return { f, u: nu, v: nv, d, wrapped: false };
+        }
+        const face = FACES[f];
+        const cs = (2 * CUBE_HALF) / N;
+        const stepVec = dirToWorld(f, d);
+        let nf = 0;
+        for (let i = 0; i < 6; i++) {
+          if (FACES[i].n.dot(stepVec) > 0.9) { nf = i; break; }
+        }
+        const nface = FACES[nf];
+        const edgePt = cellToWorld(f, u, v, N, 0).addScaledVector(stepVec, cs * 0.5);
+        const newCenter = edgePt.clone().addScaledVector(face.n, -cs * 0.5);
+        const targetU = Math.max(0, Math.min(N - 1, Math.floor((newCenter.dot(nface.r) + CUBE_HALF) / cs)));
+        const targetV = Math.max(0, Math.min(N - 1, Math.floor((newCenter.dot(nface.u) + CUBE_HALF) / cs)));
+        const newTravel = face.n.clone().negate();
+        let nd = 0;
+        for (let dirIdx = 0; dirIdx < 4; dirIdx++) {
+          if (dirToWorld(nf, dirIdx).dot(newTravel) > 0.9) { nd = dirIdx; break; }
+        }
+        return { f: nf, u: targetU, v: targetV, d: nd, wrapped: true };
+      }
+
+      function getForwardRayArrow(arrow, N) {
+        const head = arrow.cells[arrow.cells.length - 1];
+        const { du, dv } = DIRS_2D[arrow.headDir];
+        const ray = [];
+        let u = head.u + du;
+        let v = head.v + dv;
+        while (u >= 0 && u < N && v >= 0 && v < N) {
+          ray.push({ f: head.f, u, v });
+          u += du;
+          v += dv;
+        }
+        return ray;
+      }
+
+      function findBlockerArrow(arrow, activeArrows, N) {
+        const occ = new Map();
+        for (const a of activeArrows) {
+          if (a.id === arrow.id) continue;
+          for (const c of a.cells) occ.set(cellKey(c.f, c.u, c.v), a);
+        }
+        const selfSet = new Set(arrow.cells.slice(0, -1).map(c => cellKey(c.f, c.u, c.v)));
+        const ray = getForwardRayArrow(arrow, N);
+        for (let i = 0; i < ray.length; i++) {
+          const k = cellKey(ray[i].f, ray[i].u, ray[i].v);
+          if (selfSet.has(k)) return { blocker: arrow };
+          if (occ.has(k)) return { blocker: occ.get(k) };
+        }
+        return null;
+      }
+
+      function computeHeadDir(cells, N, is2D) {
+        const prev = cells[cells.length - 2];
+        const head = cells[cells.length - 1];
+        if (is2D) {
+          const du = head.u - prev.u;
+          const dv = head.v - prev.v;
+          for (let d = 0; d < 4; d++) {
+            if (DIRS_2D[d].du === du && DIRS_2D[d].dv === dv) return d;
+          }
+          return 0;
+        }
+        for (let d = 0; d < 4; d++) {
+          const nxt = stepCellCube(prev.f, prev.u, prev.v, d, N);
+          if (nxt.f === head.f && nxt.u === head.u && nxt.v === head.v) return nxt.d;
+        }
+        return 0;
+      }
+
+      function solveArrowPuzzle(arrows, N) {
+        const remaining = arrows.slice();
+        const peelOrder = [];
+        let wave = 0;
+        while (remaining.length > 0) {
+          const free = remaining.filter(a => !findBlockerArrow(a, remaining, N));
+          if (free.length === 0) return { solvable: false, remaining, peelOrder };
+          for (const a of free) {
+            peelOrder.push(a);
+            const idx = remaining.indexOf(a);
+            if (idx !== -1) remaining.splice(idx, 1);
+          }
+          wave++;
+        }
+        return { solvable: true, remaining: [], peelOrder, waves: wave };
+      }
+
+      function generateArrowPuzzle(cfg) {
+        const is2D = cfg.gameMode === '2d';
+        const N = cfg.grid;
+        const rng = mulberry32(cfg.seed);
+        const occupied = new Set();
+        const arrows = [];
+        let nextId = 1;
+
+        function shuffle(arr) {
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          return arr;
+        }
+
+        const allCells = [];
+        const faceCount = is2D ? 1 : 6;
+        for (let f = 0; f < faceCount; f++) {
+          for (let u = 0; u < N; u++) {
+            for (let v = 0; v < N; v++) {
+              allCells.push({ f, u, v });
+            }
+          }
+        }
+        shuffle(allCells);
+
+        for (const start of allCells) {
+          if (arrows.length >= cfg.targetCount) break;
+          if (occupied.has(cellKey(start.f, start.u, start.v))) continue;
+
+          const desiredLen = 2 + Math.floor(rng() * (cfg.maxLen - 1));
+          const path = [start];
+          const pathSet = new Set([cellKey(start.f, start.u, start.v)]);
+          let cur = start;
+          let lastDir = Math.floor(rng() * 4);
+
+          for (let step = 1; step < desiredLen; step++) {
+            const dirs = shuffle([0, 1, 2, 3]);
+            let picked = null;
+            for (const d of dirs) {
+              let nxt;
+              if (is2D) {
+                const nu = cur.u + DIRS_2D[d].du;
+                const nv = cur.v + DIRS_2D[d].dv;
+                if (nu < 0 || nu >= N || nv < 0 || nv >= N) continue;
+                nxt = { f: 0, u: nu, v: nv, d, wrapped: false };
+              } else {
+                nxt = stepCellCube(cur.f, cur.u, cur.v, d, N);
+              }
+              const k = cellKey(nxt.f, nxt.u, nxt.v);
+              if (occupied.has(k) || pathSet.has(k)) continue;
+              picked = nxt;
+              if (!is2D && nxt.wrapped && rng() < 0.65) break;
+              if (d !== lastDir && rng() < 0.58) break;
+            }
+            if (!picked) break;
+            path.push({ f: picked.f, u: picked.u, v: picked.v });
+            pathSet.add(cellKey(picked.f, picked.u, picked.v));
+            cur = picked;
+            lastDir = picked.d;
+          }
+
+          if (path.length < 2) continue;
+          const headDir = computeHeadDir(path, N, is2D);
+          const candidate = { id: nextId++, cells: path, headDir, colorIdx: (nextId - 2) % 6, isRed: false };
+          if (findBlockerArrow(candidate, [candidate], N)) {
+            const rev = path.slice().reverse();
+            candidate.cells = rev;
+            candidate.headDir = computeHeadDir(rev, N, is2D);
+            if (findBlockerArrow(candidate, [candidate], N)) continue;
+          }
+          for (const c of candidate.cells) occupied.add(cellKey(c.f, c.u, c.v));
+          arrows.push(candidate);
+        }
+
+        // Break any deadlock cycles so 100% solvable
+        let safety = 0;
+        while (safety < 140) {
+          safety++;
+          const check = solveArrowPuzzle(arrows, N);
+          if (check.solvable) break;
+          let fixed = false;
+          const stuck = check.remaining;
+          for (let i = 0; i < stuck.length; i++) {
+            const a = stuck[Math.floor(rng() * stuck.length)];
+            const origCells = a.cells;
+            const origDir = a.headDir;
+            const rev = origCells.slice().reverse();
+            a.cells = rev;
+            a.headDir = computeHeadDir(rev, N, is2D);
+            if (!findBlockerArrow(a, [a], N)) {
+              const after = solveArrowPuzzle(arrows, N);
+              if (after.remaining.length < stuck.length) { fixed = true; break; }
+            }
+            a.cells = origCells;
+            a.headDir = origDir;
+          }
+          if (!fixed && stuck.length > 0) {
+            const toRemove = stuck[Math.floor(rng() * stuck.length)];
+            const idx = arrows.indexOf(toRemove);
+            if (idx !== -1) arrows.splice(idx, 1);
+          }
+        }
+
+        const finalSolve = solveArrowPuzzle(arrows, N);
+        if (cfg.objective === 'red' && finalSolve.peelOrder.length > 0) {
+          finalSolve.peelOrder[finalSolve.peelOrder.length - 1].isRed = true;
+        }
+
+        return { kind: is2D ? '2d' : 'cube', items: arrows, grid: N, objective: cfg.objective };
+      }
+
+      // --- LAYERED 3D VOXEL BLOCKS GENERATOR ---
+      function findBlockerVoxel(block, activeBlocks, N) {
+        const occ = new Map();
+        for (const b of activeBlocks) {
+          if (b.id !== block.id) occ.set(voxelKey(b.x, b.y, b.z), b);
+        }
+        const d = DIRS_3D[block.dir];
+        let x = block.x + d.dx;
+        let y = block.y + d.dy;
+        let z = block.z + d.dz;
+        while (x >= 0 && x < N && y >= 0 && y < N && z >= 0 && z < N) {
+          const k = voxelKey(x, y, z);
+          if (occ.has(k)) return { blocker: occ.get(k) };
+          x += d.dx; y += d.dy; z += d.dz;
+        }
+        return null;
+      }
+
+      function solveVoxelPuzzle(blocks, N) {
+        const remaining = blocks.slice();
+        const peelOrder = [];
+        while (remaining.length > 0) {
+          const free = remaining.filter(b => !findBlockerVoxel(b, remaining, N));
+          if (free.length === 0) return { solvable: false, remaining, peelOrder };
+          for (const b of free) {
+            peelOrder.push(b);
+            const idx = remaining.indexOf(b);
+            if (idx !== -1) remaining.splice(idx, 1);
+          }
+        }
+        return { solvable: true, remaining: [], peelOrder };
+      }
+
+      function generateLayeredPuzzle(cfg) {
+        const N = cfg.grid;
+        const rng = mulberry32(cfg.seed);
+        const coords = [];
+        for (let x = 0; x < N; x++) {
+          for (let y = 0; y < N; y++) {
+            for (let z = 0; z < N; z++) {
+              // Layer shell depth: 0 = outer shell, 1 = middle shell, 2 = deep core
+              const distFromEdge = Math.min(x, N - 1 - x, y, N - 1 - y, z, N - 1 - z);
+              coords.push({ x, y, z, shell: distFromEdge });
+            }
+          }
+        }
+
+        // Keep inner core intact, optionally carve a few outer corners on early levels
+        const blocks = [];
+        let nextId = 1;
+        const maxBlocks = Math.min(coords.length, cfg.targetCount);
+
+        // Sort so inner shells are always kept first, outer shells shuffled
+        const inner = coords.filter(c => c.shell > 0);
+        const outer = coords.filter(c => c.shell === 0);
+        for (let i = outer.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [outer[i], outer[j]] = [outer[j], outer[i]];
+        }
+        const selected = inner.concat(outer).slice(0, maxBlocks);
+
+        for (const c of selected) {
+          blocks.push({
+            id: nextId++,
+            x: c.x, y: c.y, z: c.z,
+            shell: c.shell,
+            dir: Math.floor(rng() * 6),
+            isRed: false
+          });
+        }
+
+        // Resolve deadlocks by re-orienting stuck blocks until 100% solvable!
+        let safety = 0;
+        while (safety < 260) {
+          safety++;
+          const check = solveVoxelPuzzle(blocks, N);
+          if (check.solvable) break;
+          const stuck = check.remaining;
+          // Pick a stuck block closest to outer boundary and point it outward or try random dirs
+          stuck.sort((a, b) => a.shell - b.shell);
+          const pick = stuck[Math.floor(rng() * Math.min(4, stuck.length))];
+          let improved = false;
+          for (let d = 0; d < 6; d++) {
+            const tryDir = (pick.dir + d + 1) % 6;
+            const prevDir = pick.dir;
+            pick.dir = tryDir;
+            const after = solveVoxelPuzzle(blocks, N);
+            if (after.remaining.length < stuck.length) {
+              improved = true;
+              break;
+            }
+            pick.dir = prevDir;
+          }
+          if (!improved) {
+            pick.dir = Math.floor(rng() * 6);
+          }
+        }
+
+        // Final fallback if still any stubborn cycle
+        const finalCheck = solveVoxelPuzzle(blocks, N);
+        if (!finalCheck.solvable) {
+          for (const b of finalCheck.remaining) {
+            const idx = blocks.indexOf(b);
+            if (idx !== -1) blocks.splice(idx, 1);
+          }
+        }
+
+        const solved = solveVoxelPuzzle(blocks, N);
+        if (cfg.objective === 'red' && solved.peelOrder.length > 0) {
+          // Pick an inner-shell block peeled near the very end!
+          const innerPeeled = solved.peelOrder.filter(b => b.shell > 0);
+          const target = innerPeeled.length > 0
+            ? innerPeeled[innerPeeled.length - 1]
+            : solved.peelOrder[solved.peelOrder.length - 1];
+          target.isRed = true;
+        }
+
+        return { kind: 'layers', items: blocks, grid: N, objective: cfg.objective };
+      }
+
+      // =========================================================================
+      // 6. THREE.JS SCENE SETUP (Brighter Lighting + Clean Hierarchy)
+      // =========================================================================
+      const wrap = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+      let cameraDist = 5.4;
+      let panOffset = { x: 0, y: 0 };
+      camera.position.set(0, 0, cameraDist);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      wrap.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 1.05);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.65);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
+      keyLight.position.set(4, 6, 7);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
+      rimLight.position.set(-5, -4, -3);
+      scene.add(rimLight);
+
+      const stageRoot = new THREE.Group();
+      scene.add(stageRoot);
+
+      const DEFAULT_3D_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, -0.62, 0, 'YXZ'));
+      const FLAT_2D_QUAT = new THREE.Quaternion();
+      stageRoot.quaternion.copy(DEFAULT_3D_QUAT);
+
+      let coreGroup = new THREE.Group();
+      let coreOccludeMeshes = []; // Used for front-face occlusion so you never tap back-side arrows!
+      let itemsGroup = new THREE.Group();
+      let particlesGroup = new THREE.Group();
+      stageRoot.add(coreGroup);
+      stageRoot.add(itemsGroup);
+      stageRoot.add(particlesGroup);
+
+      // =========================================================================
+      // 7. SHARED GEOMETRIES & VISUAL BUILDERS
+      // =========================================================================
+      const UP_Y = new THREE.Vector3(0, 1, 0);
+      const SHARED_CYL_GEO = new THREE.CylinderGeometry(1, 1, 1, 12);
+      const SHARED_SPH_GEO = new THREE.SphereGeometry(1, 10, 8);
+
+      const arrowShape = new THREE.Shape();
+      arrowShape.moveTo(0, 0.62);
+      arrowShape.lineTo(0.54, -0.45);
+      arrowShape.lineTo(0, -0.24);
+      arrowShape.lineTo(-0.54, -0.45);
+      arrowShape.closePath();
+      const SHARED_HEAD_GEO = new THREE.ExtrudeGeometry(arrowShape, {
+        depth: 0.28,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.05,
+        bevelSegments: 2
+      });
+      SHARED_HEAD_GEO.translate(0, 0, -0.14);
+
+      function clearCoreGroup() {
+        coreOccludeMeshes = [];
+        while (coreGroup.children.length > 0) {
+          const obj = coreGroup.children.pop();
+          if (obj.geometry) obj.geometry.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else if (obj.material) obj.material.dispose();
+        }
+      }
+
+      // Build Core for 3D Cube (with 6 distinctly tinted faces!) or 2D Board
+      function buildCore(kind, N, theme) {
+        clearCoreGroup();
+        if (kind === 'layers') return; // Layered mode IS the cubes themselves!
+
+        if (kind === '2d') {
+          const boardHalf = 1.32;
+          const plateGeo = new THREE.BoxGeometry(boardHalf * 2 + 0.14, boardHalf * 2 + 0.14, 0.12);
+          const plateMat = new THREE.MeshStandardMaterial({
+            color: theme.boardBg,
+            roughness: 0.65,
+            metalness: theme.id === 'paper' ? 0.05 : 0.2
+          });
+          const plate = new THREE.Mesh(plateGeo, plateMat);
+          plate.position.z = -0.07;
+          coreGroup.add(plate);
+          coreOccludeMeshes.push(plate);
+
+          const edgesGeo = new THREE.EdgesGeometry(plateGeo);
+          const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.85 });
+          const edgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
+          edgeLines.position.z = -0.07;
+          coreGroup.add(edgeLines);
+
+          // Crisp 2D Grid
+          const pts = [];
+          const step = (boardHalf * 2) / N;
+          for (let i = 0; i <= N; i++) {
+            const c = -boardHalf + i * step;
+            pts.push(new THREE.Vector3(c, -boardHalf, -0.005), new THREE.Vector3(c, boardHalf, -0.005));
+            pts.push(new THREE.Vector3(-boardHalf, c, -0.005), new THREE.Vector3(boardHalf, c, -0.005));
+          }
+          const gridGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          const gridMat = new THREE.LineBasicMaterial({ color: theme.gridColor, transparent: true, opacity: 0.65 });
+          coreGroup.add(new THREE.LineSegments(gridGeo, gridMat));
+          return;
+        }
+
+        // 3D Cube Mode: 6-material array for distinct face shades!
+        const size = CUBE_HALF * 2 - 0.018;
+        const boxGeo = new THREE.BoxGeometry(size, size, size);
+        const faceMats = BOX_MAT_FACE_INDEX.map((faceIdx) => {
+          const col = saveData.faceTints ? theme.faceColors[faceIdx] : theme.cubeColor;
+          return new THREE.MeshStandardMaterial({
+            color: col,
+            roughness: theme.id === 'paper' ? 0.8 : 0.42,
+            metalness: theme.id === 'paper' ? 0.04 : 0.22
+          });
+        });
+        const boxMesh = new THREE.Mesh(boxGeo, faceMats);
+        coreGroup.add(boxMesh);
+        coreOccludeMeshes.push(boxMesh);
+
+        // Brighter outer cube border
+        const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE_HALF * 2, CUBE_HALF * 2, CUBE_HALF * 2));
+        const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.85 });
+        coreGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
+
+        // Grid lines on all 6 faces
+        const gridPoints = [];
+        const eps = 0.003;
+        const step = (2 * CUBE_HALF) / N;
+        for (let f = 0; f < 6; f++) {
+          const face = FACES[f];
+          for (let i = 1; i < N; i++) {
+            const c = -CUBE_HALF + i * step;
+            gridPoints.push(
+              new THREE.Vector3().addScaledVector(face.n, CUBE_HALF + eps).addScaledVector(face.r, c).addScaledVector(face.u, -CUBE_HALF),
+              new THREE.Vector3().addScaledVector(face.n, CUBE_HALF + eps).addScaledVector(face.r, c).addScaledVector(face.u, CUBE_HALF),
+              new THREE.Vector3().addScaledVector(face.n, CUBE_HALF + eps).addScaledVector(face.r, -CUBE_HALF).addScaledVector(face.u, c),
+              new THREE.Vector3().addScaledVector(face.n, CUBE_HALF + eps).addScaledVector(face.r, CUBE_HALF).addScaledVector(face.u, c)
+            );
+          }
+        }
+        const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPoints);
+        const gridMat = new THREE.LineBasicMaterial({ color: theme.gridColor, transparent: true, opacity: 0.65 });
+        coreGroup.add(new THREE.LineSegments(gridGeo, gridMat));
+      }
+
+      // Build 3D polyline for 2D or Cube arrow
+      function buildArrowPath3D(arrow, N, is2D) {
+        const half = is2D ? 1.32 : CUBE_HALF;
+        const cs = (2 * half) / N;
+        const elev = is2D ? 0.045 : Math.min(0.052, Math.max(0.032, cs * 0.10));
+        const pts = [];
+
+        for (let i = 0; i < arrow.cells.length; i++) {
+          const c = arrow.cells[i];
+          let p;
+          if (is2D) {
+            p = new THREE.Vector3(coordForIndex(c.u, N, half), coordForIndex(c.v, N, half), elev);
+          } else {
+            p = cellToWorld(c.f, c.u, c.v, N, elev);
+            if (i > 0) {
+              const prev = arrow.cells[i - 1];
+              if (prev.f !== c.f) {
+                const prevBase = cellToWorld(prev.f, prev.u, prev.v, N, 0);
+                const n1 = FACES[prev.f].n;
+                const n2 = FACES[c.f].n;
+                const edgePt = prevBase.clone().addScaledVector(n2, cs * 0.5);
+                const cornerNormal = n1.clone().add(n2).normalize();
+                edgePt.addScaledVector(cornerNormal, elev * 1.16);
+                pts.push(edgePt);
+              }
+            }
+          }
+          pts.push(p);
+        }
+
+        const headCell = arrow.cells[arrow.cells.length - 1];
+        const exitDir = is2D
+          ? new THREE.Vector3(DIRS_2D[arrow.headDir].du, DIRS_2D[arrow.headDir].dv, 0).normalize()
+          : dirToWorld(headCell.f, arrow.headDir).normalize();
+        const headNormal = is2D ? new THREE.Vector3(0, 0, 1) : FACES[headCell.f].n.clone();
+
+        const cumLen = [0];
+        for (let i = 1; i < pts.length; i++) {
+          cumLen.push(cumLen[i - 1] + pts[i].distanceTo(pts[i - 1]));
+        }
+
+        return {
+          pts,
+          cumLen,
+          totalLen: cumLen[cumLen.length - 1],
+          exitDir,
+          headNormal,
+          radius: Math.min(0.046, Math.max(0.024, cs * 0.088))
+        };
+      }
+
+      function sampleArrowPath(pathData, dist) {
+        const { pts, cumLen, totalLen, exitDir } = pathData;
+        if (dist <= 0) return pts[0].clone();
+        if (dist >= totalLen) return pts[pts.length - 1].clone().addScaledVector(exitDir, dist - totalLen);
+        for (let i = 1; i < cumLen.length; i++) {
+          if (dist <= cumLen[i]) {
+            const segLen = cumLen[i] - cumLen[i - 1] || 1e-6;
+            const t = (dist - cumLen[i - 1]) / segLen;
+            return pts[i - 1].clone().lerp(pts[i], t);
+          }
+        }
+        return pts[pts.length - 1].clone();
+      }
+
+      function placeCylinder(mesh, a, b, radius) {
+        const diff = b.clone().sub(a);
+        const len = diff.length();
+        mesh.position.copy(a).addScaledVector(diff, 0.5);
+        if (len > 1e-5) mesh.quaternion.setFromUnitVectors(UP_Y, diff.normalize());
+        mesh.scale.set(radius, Math.max(len, 0.001), radius);
+      }
+
+      function buildArrowVisual(arrow, N, is2D, theme) {
+        const pathData = buildArrowPath3D(arrow, N, is2D);
+        const colorHex = arrow.isRed ? theme.redColor : theme.palette[arrow.colorIdx % theme.palette.length];
+        const baseColor = new THREE.Color(colorHex);
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          emissive: baseColor,
+          emissiveIntensity: arrow.isRed ? 0.58 : theme.emissiveStrength,
+          roughness: theme.id === 'paper' ? 0.42 : 0.24,
+          metalness: theme.id === 'paper' ? 0.05 : 0.18,
+          transparent: true,
+          opacity: 1
+        });
+
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const group = new THREE.Group();
+        const visibleMeshes = [];
+        const fallbackHitMeshes = [];
+
+        const sampleCount = Math.max(8, pathData.pts.length * 4);
+        const segMeshes = [];
+        const jointMeshes = [];
+        const r = pathData.radius;
+        // Tighter, smarter fallback hit radius so neighboring arrows don't steal taps!
+        const hitR = r * 1.48;
+
+        for (let i = 0; i < sampleCount; i++) {
+          const seg = new THREE.Mesh(SHARED_CYL_GEO, mat);
+          seg.userData.itemId = arrow.id;
+          group.add(seg);
+          segMeshes.push(seg);
+          visibleMeshes.push(seg);
+
+          if (i % 2 === 0) {
+            const hit = new THREE.Mesh(SHARED_CYL_GEO, hitMat);
+            hit.userData.itemId = arrow.id;
+            group.add(hit);
+            fallbackHitMeshes.push(hit);
+          }
+        }
+
+        for (let i = 0; i <= sampleCount; i++) {
+          const j = new THREE.Mesh(SHARED_SPH_GEO, mat);
+          j.userData.itemId = arrow.id;
+          group.add(j);
+          jointMeshes.push(j);
+        }
+
+        const headMesh = new THREE.Mesh(SHARED_HEAD_GEO, mat);
+        headMesh.userData.itemId = arrow.id;
+        group.add(headMesh);
+        visibleMeshes.push(headMesh);
+
+        const headHit = new THREE.Mesh(SHARED_SPH_GEO, hitMat);
+        headHit.userData.itemId = arrow.id;
+        group.add(headHit);
+        fallbackHitMeshes.push(headHit);
+
+        const visual = {
+          kind: 'arrow',
+          item: arrow,
+          group,
+          mat,
+          baseColor,
+          pathData,
+          segMeshes,
+          jointMeshes,
+          headMesh,
+          visibleMeshes,
+          fallbackHitMeshes,
+          sampleCount,
+          hitR,
+          state: 'idle',
+          animOffset: 0,
+          animTime: 0,
+          flashTimer: 0,
+          hintTimer: 0
+        };
+        updateArrowGeometry(visual, 0);
+        return visual;
+      }
+
+      function updateArrowGeometry(vis, slideOffset) {
+        const { pathData, segMeshes, jointMeshes, headMesh, fallbackHitMeshes, sampleCount, hitR } = vis;
+        const L = pathData.totalLen;
+        const r = pathData.radius;
+        const headLen = r * 3.1;
+        const headWidth = r * 2.15;
+
+        const pts = [];
+        for (let i = 0; i <= sampleCount; i++) {
+          pts.push(sampleArrowPath(pathData, slideOffset + (i / sampleCount) * L));
+        }
+
+        let hitIdx = 0;
+        for (let i = 0; i < sampleCount; i++) {
+          placeCylinder(segMeshes[i], pts[i], pts[i + 1], r);
+          if (i % 2 === 0 && hitIdx < fallbackHitMeshes.length - 1) {
+            placeCylinder(fallbackHitMeshes[hitIdx++], pts[i], pts[i + 1], hitR);
+          }
+        }
+        for (let i = 0; i <= sampleCount; i++) {
+          jointMeshes[i].position.copy(pts[i]);
+          jointMeshes[i].scale.setScalar(r * 0.99);
+        }
+
+        const tipBase = pts[sampleCount];
+        const headPos = tipBase.clone().addScaledVector(pathData.exitDir, headLen * 0.28);
+        headMesh.position.copy(headPos);
+        const yAxis = pathData.exitDir.clone().normalize();
+        const zAxis = pathData.headNormal.clone().normalize();
+        const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+        const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+        headMesh.quaternion.setFromRotationMatrix(basis);
+        headMesh.scale.set(headWidth * 1.18, headLen * 1.08, r * 2.0);
+
+        const headHit = fallbackHitMeshes[fallbackHitMeshes.length - 1];
+        headHit.position.copy(headPos);
+        headHit.scale.setScalar(hitR * 1.15);
+      }
+
+      // Build Layered 3D Mini-Cube Visual (with crisp directional arrows embossed on its 4 side faces!)
+      const VOXEL_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+
+      function buildVoxelVisual(block, N, theme) {
+        const span = 2.05;
+        const step = span / N;
+        const cubeSize = step * 0.87;
+        const half = span / 2;
+        const basePos = new THREE.Vector3(
+          -half + (block.x + 0.5) * step,
+          -half + (block.y + 0.5) * step,
+          -half + (block.z + 0.5) * step
+        );
+
+        const shellCol = block.isRed
+          ? theme.redColor
+          : (saveData.faceTints
+              ? theme.layerShells[Math.min(block.shell, theme.layerShells.length - 1)]
+              : theme.palette[(block.x + block.y + block.z) % theme.palette.length]);
+        const baseColor = new THREE.Color(shellCol);
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          emissive: baseColor,
+          emissiveIntensity: block.isRed ? 0.55 : theme.emissiveStrength * 0.65,
+          roughness: theme.id === 'paper' ? 0.45 : 0.30,
+          metalness: theme.id === 'paper' ? 0.05 : 0.18,
+          transparent: true,
+          opacity: 1
+        });
+
+        const arrowMat = new THREE.MeshStandardMaterial({
+          color: block.isRed ? 0xffffff : theme.layerArrowColor,
+          emissive: block.isRed ? 0xffffff : theme.layerArrowColor,
+          emissiveIntensity: theme.id === 'neon' ? 0.55 : 0.15,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 1
+        });
+
+        const group = new THREE.Group();
+        group.position.copy(basePos);
+
+        const boxMesh = new THREE.Mesh(VOXEL_BOX_GEO, mat);
+        boxMesh.scale.setScalar(cubeSize);
+        boxMesh.userData.itemId = block.id;
+        group.add(boxMesh);
+
+        // Crisp subtle wireframe edge around each mini-cube
+        const edgeGeo = new THREE.EdgesGeometry(VOXEL_BOX_GEO);
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: theme.id === 'paper' ? 0.28 : 0.22 });
+        const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+        edgeLines.scale.setScalar(cubeSize * 1.004);
+        group.add(edgeLines);
+
+        // Emboss directional arrow chevrons on the 4 faces parallel to flight direction!
+        const dirVec = DIRS_3D[block.dir].vec.clone();
+        for (let f = 0; f < 6; f++) {
+          const fn = FACES[f].n;
+          if (Math.abs(fn.dot(dirVec)) < 0.1) {
+            const chevron = new THREE.Mesh(SHARED_HEAD_GEO, arrowMat);
+            const yAxis = dirVec.clone();
+            const zAxis = fn.clone();
+            const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+            const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+            chevron.quaternion.setFromRotationMatrix(basis);
+            chevron.position.copy(fn).multiplyScalar(cubeSize * 0.505);
+            chevron.scale.set(cubeSize * 0.56, cubeSize * 0.58, cubeSize * 0.08);
+            chevron.userData.itemId = block.id;
+            group.add(chevron);
+          }
+        }
+
+        // Small glowing target dot on the front face it shoots out of
+        const frontDot = new THREE.Mesh(SHARED_SPH_GEO, arrowMat);
+        frontDot.position.copy(dirVec).multiplyScalar(cubeSize * 0.51);
+        frontDot.scale.set(cubeSize * 0.12, cubeSize * 0.12, cubeSize * 0.12);
+        frontDot.userData.itemId = block.id;
+        group.add(frontDot);
+
+        return {
+          kind: 'voxel',
+          item: block,
+          group,
+          mat,
+          arrowMat,
+          edgeMat,
+          edgeGeo,
+          baseColor,
+          basePos,
+          exitDir: dirVec,
+          visibleMeshes: [boxMesh],
+          fallbackHitMeshes: [],
+          state: 'idle',
+          animOffset: 0,
+          animTime: 0,
+          flashTimer: 0,
+          hintTimer: 0
+        };
+      }
+
+      // =========================================================================
+      // 8. PARTICLE BURST
+      // =========================================================================
+      const particles = [];
+      const PARTICLE_GEO = new THREE.SphereGeometry(0.032, 6, 6);
+
+      function spawnBurst(pos, dir, color) {
+        for (let i = 0; i < 10; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+          const mesh = new THREE.Mesh(PARTICLE_GEO, mat);
+          mesh.position.copy(pos);
+          const vel = dir.clone().multiplyScalar(1.4 + Math.random() * 1.4);
+          vel.x += (Math.random() - 0.5) * 1.6;
+          vel.y += (Math.random() - 0.5) * 1.6;
+          vel.z += (Math.random() - 0.5) * 1.6;
+          particlesGroup.add(mesh);
+          particles.push({ mesh, mat, vel, life: 0, maxLife: 0.45 + Math.random() * 0.25 });
+        }
+      }
+
+      // =========================================================================
+      // 9. GAME STATE & LIFECYCLE
+      // =========================================================================
+      let activeMode = saveData.mode || 'cube';
+      let currentLevelCfg = null;
+      let puzzleData = null;
+      let visuals = new Map();
+      let moves = 0;
+      let mistakes = 0;
+      let streak = 0;
+      let levelStartTime = 0;
+      let levelWon = false;
+      let targetQuat = null;
+      let angVel = { x: 0, y: 0 };
+      let gestureDismissed = false;
+
+      function getCurrentTheme() {
+        return THEMES[saveData.themeIndex % THEMES.length];
+      }
+
+      function applyTheme(themeIdx) {
+        saveData.themeIndex = themeIdx % THEMES.length;
+        saveProgress();
+        const theme = getCurrentTheme();
+
+        document.body.className = theme.bodyClass;
+        document.getElementById('theme-label').textContent = theme.label;
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', theme.bgHex);
+
+        ambientLight.intensity = theme.ambientIntensity;
+        hemiLight.intensity = theme.hemiIntensity;
+        keyLight.intensity = theme.dirIntensity;
+
+        if (puzzleData) {
+          buildCore(puzzleData.kind, puzzleData.grid, theme);
+          for (const vis of visuals.values()) {
+            if (vis.kind === 'arrow') {
+              const hex = vis.item.isRed ? theme.redColor : theme.palette[vis.item.colorIdx % theme.palette.length];
+              vis.baseColor.setHex(hex);
+              vis.mat.color.copy(vis.baseColor);
+              vis.mat.emissive.copy(vis.baseColor);
+              vis.mat.emissiveIntensity = vis.item.isRed ? 0.58 : theme.emissiveStrength;
+            } else {
+              const hex = vis.item.isRed
+                ? theme.redColor
+                : (saveData.faceTints
+                    ? theme.layerShells[Math.min(vis.item.shell, theme.layerShells.length - 1)]
+                    : theme.palette[(vis.item.x + vis.item.y + vis.item.z) % theme.palette.length]);
+              vis.baseColor.setHex(hex);
+              vis.mat.color.copy(vis.baseColor);
+              vis.mat.emissive.copy(vis.baseColor);
+              vis.mat.emissiveIntensity = vis.item.isRed ? 0.55 : theme.emissiveStrength * 0.65;
+              vis.arrowMat.color.setHex(vis.item.isRed ? 0xffffff : theme.layerArrowColor);
+              vis.arrowMat.emissive.setHex(vis.item.isRed ? 0xffffff : theme.layerArrowColor);
+            }
+          }
+        }
+      }
+
+      function clearItemsGroup() {
+        for (const vis of visuals.values()) {
+          vis.mat.dispose();
+          if (vis.arrowMat) vis.arrowMat.dispose();
+          if (vis.edgeMat) vis.edgeMat.dispose();
+          if (vis.edgeGeo) vis.edgeGeo.dispose();
+        }
+        visuals.clear();
+        while (itemsGroup.children.length > 0) {
+          itemsGroup.remove(itemsGroup.children[0]);
+        }
+      }
+
+      function updateModeTabsUI() {
+        document.querySelectorAll('.mode-tab').forEach(btn => {
+          const isActive = btn.dataset.mode === activeMode;
+          btn.className = `mode-tab btn-tap px-3 py-1 rounded-xl text-xs font-bold transition-all ${
+            isActive ? 'bg-sky-500 text-white shadow' : 'opacity-75 hover:opacity-100'
+          }`;
+        });
+        document.getElementById('bearing-badge').classList.toggle('hidden', activeMode === '2d');
+        document.getElementById('hud-items-label').textContent = activeMode === 'layers' ? 'Blocks' : 'Arrows';
+        document.getElementById('gesture-cue-text').textContent =
+          activeMode === '2d'
+            ? 'Tap any clear arrow · Pinch to zoom'
+            : activeMode === 'layers'
+            ? 'Drag to spin · Tap outer blocks to peel layers'
+            : 'Drag to spin · Pinch to zoom · Tap arrow';
+      }
+
+      function startLevel(cfg) {
+        activeMode = cfg.gameMode;
+        saveData.mode = activeMode;
+        saveProgress();
+        currentLevelCfg = cfg;
+        updateModeTabsUI();
+
+        puzzleData = cfg.gameMode === 'layers' ? generateLayeredPuzzle(cfg) : generateArrowPuzzle(cfg);
+        moves = 0;
+        mistakes = 0;
+        streak = 0;
+        levelWon = false;
+        levelStartTime = performance.now();
+        targetQuat = null;
+        angVel.x = 0;
+        angVel.y = 0;
+        panOffset.x = 0;
+        panOffset.y = 0;
+
+        if (activeMode === '2d') {
+          stageRoot.quaternion.copy(FLAT_2D_QUAT);
+          cameraDist = window.innerWidth < 460 ? 5.2 : 4.4;
+        } else {
+          stageRoot.quaternion.copy(DEFAULT_3D_QUAT);
+          cameraDist = window.innerWidth < 460 ? 5.9 : 5.2;
+        }
+
+        const theme = getCurrentTheme();
+        buildCore(puzzleData.kind, puzzleData.grid, theme);
+        clearItemsGroup();
+
+        for (const item of puzzleData.items) {
+          const vis = puzzleData.kind === 'layers'
+            ? buildVoxelVisual(item, puzzleData.grid, theme)
+            : buildArrowVisual(item, puzzleData.grid, puzzleData.kind === '2d', theme);
+          itemsGroup.add(vis.group);
+          visuals.set(item.id, vis);
+        }
+
+        // Update HUD
+        const numLabel = cfg.isCustom ? '★' : cfg.isEndless ? `∞${cfg.endlessNum}` : cfg.id;
+        document.getElementById('hud-level-num').textContent = numLabel;
+        document.getElementById('hud-level-name').textContent = cfg.name;
+        const modeTag = activeMode === '2d' ? '2D' : activeMode === 'layers' ? 'Layers' : 'Cube';
+        document.getElementById('hud-mode-label').textContent = `${modeTag} · ${cfg.objective === 'red' ? 'Free Red' : 'Clear All'}`;
+
+        const banner = document.getElementById('objective-banner');
+        banner.classList.toggle('hidden', cfg.objective !== 'red');
+        document.getElementById('objective-text').textContent =
+          activeMode === 'layers' ? 'Goal: Peel Layers to Free the Red Core!' : 'Goal: Free the Red Arrow!';
+
+        document.getElementById('modal-win').classList.add('hidden');
+        updateHUD();
+      }
+
+      function getActiveItems() {
+        const arr = [];
+        for (const vis of visuals.values()) {
+          if (vis.state === 'idle' || vis.state === 'bonk') arr.push(vis.item);
+        }
+        return arr;
+      }
+
+      function updateHUD() {
+        const total = puzzleData ? puzzleData.items.length : 0;
+        const remaining = getActiveItems().length;
+        const cleared = total - remaining;
+        document.getElementById('hud-remaining').textContent = `${remaining} / ${total}`;
+        document.getElementById('hud-streak').textContent = streak;
+        const pct = total > 0 ? Math.round((cleared / total) * 100) : 0;
+        document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, colorClass = 'bg-sky-400') {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-text').textContent = msg;
+        document.getElementById('toast-dot').className = `w-2 h-2 rounded-full ${colorClass}`;
+        el.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 1700);
+      }
+
+      function triggerWin(reason) {
+        if (levelWon) return;
+        levelWon = true;
+        Sound.playWin();
+        if (navigator.vibrate) { try { navigator.vibrate([30, 50, 40]); } catch (e) {} }
+
+        const elapsedSec = Math.max(1, Math.round((performance.now() - levelStartTime) / 1000));
+        const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+
+        if (!currentLevelCfg.isEndless && !currentLevelCfg.isCustom) {
+          const m = currentLevelCfg.gameMode;
+          const prev = saveData.starsByMode[m][currentLevelCfg.id] || 0;
+          saveData.starsByMode[m][currentLevelCfg.id] = Math.max(prev, stars);
+          if (currentLevelCfg.id >= saveData.unlockedByMode[m] && currentLevelCfg.id < 30) {
+            saveData.unlockedByMode[m] = currentLevelCfg.id + 1;
+          }
+          saveProgress();
+        } else if (currentLevelCfg.isEndless) {
+          saveData.endlessCount[currentLevelCfg.gameMode] = (saveData.endlessCount[currentLevelCfg.gameMode] || 1) + 1;
+          saveProgress();
+        }
+
+        document.getElementById('win-subtitle').textContent = reason;
+        document.getElementById('win-title').textContent = currentLevelCfg.isCustom
+          ? 'Custom Stage Cleared!'
+          : currentLevelCfg.isEndless
+          ? `Endless #${currentLevelCfg.endlessNum} Cleared!`
+          : `Level ${currentLevelCfg.id} Complete`;
+        document.getElementById('win-moves').textContent = moves;
+        document.getElementById('win-mistakes').textContent = mistakes;
+        document.getElementById('win-time').textContent = `${elapsedSec}s`;
+
+        const starsEl = document.getElementById('win-stars');
+        starsEl.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const filled = i <= stars;
+          starsEl.innerHTML += `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="${filled ? '#facc15' : 'none'}" stroke="${filled ? '#facc15' : '#64748b'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        }
+
+        setTimeout(() => {
+          document.getElementById('modal-win').classList.remove('hidden');
+          if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 68, origin: { y: 0.6 } });
+        }, 360);
+      }
+
+      function handleItemTap(itemId) {
+        if (levelWon) return;
+        const vis = visuals.get(itemId);
+        if (!vis || vis.state !== 'idle') return;
+
+        if (!gestureDismissed) {
+          gestureDismissed = true;
+          document.getElementById('gesture-cue').style.opacity = '0';
+        }
+
+        moves++;
+        const active = getActiveItems();
+        const block = puzzleData.kind === 'layers'
+          ? findBlockerVoxel(vis.item, active, puzzleData.grid)
+          : findBlockerArrow(vis.item, active, puzzleData.grid);
+
+        if (!block) {
+          vis.state = 'exiting';
+          vis.animTime = 0;
+          vis.hintTimer = 0;
+          streak++;
+          Sound.playClear(streak - 1);
+          if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+
+          const burstPos = vis.kind === 'voxel'
+            ? vis.basePos
+            : vis.pathData.pts[vis.pathData.pts.length - 1];
+          const burstDir = vis.kind === 'voxel' ? vis.exitDir : vis.pathData.exitDir;
+          spawnBurst(burstPos, burstDir, vis.baseColor);
+          updateHUD();
+
+          if (puzzleData.objective === 'red' && vis.item.isRed) {
+            triggerWin(puzzleData.kind === 'layers' ? 'Red Core Freed!' : 'Red Arrow Freed!');
+          } else if (getActiveItems().length === 0) {
+            triggerWin(puzzleData.kind === 'layers' ? 'All Layers Cleared!' : 'Board Cleared!');
+          }
+        } else {
+          vis.state = 'bonk';
+          vis.animTime = 0;
+          mistakes++;
+          streak = 0;
+          Sound.playBlocked();
+          if (navigator.vibrate) { try { navigator.vibrate([18, 25, 18]); } catch (e) {} }
+
+          const blockerVis = visuals.get(block.blocker.id);
+          if (blockerVis) blockerVis.flashTimer = 0.55;
+          showToast(
+            puzzleData.kind === 'layers' ? 'Blocked by an outer block!' : 'Blocked! Clear the arrow in front first',
+            'bg-rose-500'
+          );
+          updateHUD();
+        }
+      }
+
+      function rotateToDirection(localVec) {
+        if (activeMode === '2d') return;
+        const forward = new THREE.Vector3(0, 0, 1);
+        const q = new THREE.Quaternion().setFromUnitVectors(localVec.clone().normalize(), forward);
+        const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.24, -0.28, 0, 'YXZ'));
+        targetQuat = tilt.multiply(q);
+        angVel.x = 0;
+        angVel.y = 0;
+      }
+
+      function triggerHint() {
+        if (levelWon || !puzzleData) return;
+        const active = getActiveItems();
+        if (active.length === 0) return;
+
+        const freeItems = active.filter(item =>
+          puzzleData.kind === 'layers'
+            ? !findBlockerVoxel(item, active, puzzleData.grid)
+            : !findBlockerArrow(item, active, puzzleData.grid)
+        );
+        if (freeItems.length === 0) return;
+
+        const chosen = freeItems.find(x => x.isRed) || freeItems[0];
+        const vis = visuals.get(chosen.id);
+        if (!vis) return;
+
+        vis.hintTimer = 2.6;
+        Sound.playHint();
+        if (puzzleData.kind === 'cube') {
+          const headFace = chosen.cells[chosen.cells.length - 1].f;
+          rotateToDirection(FACES[headFace].n);
+        } else if (puzzleData.kind === 'layers') {
+          const focusVec = vis.basePos.length() > 0.05 ? vis.basePos.clone().normalize() : vis.exitDir.clone();
+          rotateToDirection(focusVec);
+        }
+        showToast(puzzleData.kind === 'layers' ? 'Tap the glowing block!' : 'Tap the pulsing arrow!', 'bg-amber-400');
+      }
+
+      function launchEscalatingEndless(mode) {
+        const num = saveData.endlessCount[mode] || 1;
+        const objective = num % 3 === 0 ? 'red' : 'clear';
+        let grid, targetCount, maxLen;
+        if (mode === '2d') {
+          grid = Math.min(9, 6 + Math.floor(num / 3));
+          targetCount = Math.floor(grid * grid * 0.42);
+          maxLen = 7;
+        } else if (mode === 'cube') {
+          grid = Math.min(6, 4 + Math.floor(num / 3));
+          targetCount = Math.floor(6 * grid * grid * 0.31);
+          maxLen = 7;
+        } else {
+          grid = Math.min(5, 4 + Math.floor(num / 4));
+          targetCount = grid * grid * grid;
+          maxLen = 1;
+        }
+        startLevel({
+          id: '∞',
+          endlessNum: num,
+          gameMode: mode,
+          name: `Endless #${num}`,
+          grid,
+          objective,
+          seed: Date.now() % 999999,
+          targetCount,
+          maxLen,
+          isEndless: true,
+          isCustom: false
+        });
+        showToast(`Endless #${num} ready!`, 'bg-fuchsia-400');
+      }
+
+      // =========================================================================
+      // 10. ROCK-SOLID POINTER / TOUCH CONTROLS (Pinch-Zoom Lock + Occluded Tap!)
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      const activePointers = new Map();
+      let dragStart = null;
+      let lastPos = null;
+      let isDragging = false;
+      let pinchStartDist = null;
+      let pinchStartCamDist = cameraDist;
+      let pinchLock = false; // Prevents accidental spin when lifting a finger after pinch-zoom!
+
+      function getCanvasPoint(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * 2 - 1,
+          y: -((clientY - rect.top) / rect.height) * 2 + 1
+        };
+      }
+
+      // Front-face occluded, exact-first picking so you never mis-tap back-side or neighboring arrows!
+      function pickTappedItem(clientX, clientY) {
+        const ndc = getCanvasPoint(clientX, clientY);
+        pointerNDC.set(ndc.x, ndc.y);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        // 1. Check distance to solid core cube / board (for occlusion)
+        let coreDist = Infinity;
+        if (coreOccludeMeshes.length > 0) {
+          const coreHits = raycaster.intersectObjects(coreOccludeMeshes, false);
+          if (coreHits.length > 0) coreDist = coreHits[0].distance;
+        }
+
+        // 2. First pass: exact visible meshes (highest precision!)
+        const visibleCandidates = [];
+        for (const vis of visuals.values()) {
+          if (vis.state === 'idle') visibleCandidates.push(...vis.visibleMeshes);
+        }
+        const visHits = raycaster.intersectObjects(visibleCandidates, false);
+        if (visHits.length > 0 && visHits[0].distance <= coreDist + 0.06) {
+          return visHits[0].object.userData.itemId;
+        }
+
+        // 3. Second pass (Cube & 2D only): gentle forgiving radius, STRICTLY occluded by front face!
+        if (puzzleData && puzzleData.kind !== 'layers') {
+          const fallbackCandidates = [];
+          for (const vis of visuals.values()) {
+            if (vis.state === 'idle') fallbackCandidates.push(...vis.fallbackHitMeshes);
+          }
+          const fbHits = raycaster.intersectObjects(fallbackCandidates, false);
+          for (const h of fbHits) {
+            if (h.distance <= coreDist + 0.08) {
+              return h.object.userData.itemId;
+            }
+          }
+        }
+        return null;
+      }
+
+      wrap.addEventListener('pointerdown', (e) => {
+        Sound.init();
+        wrap.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1 && !pinchLock) {
+          dragStart = { x: e.clientX, y: e.clientY, time: performance.now() };
+          lastPos = { x: e.clientX, y: e.clientY };
+          isDragging = false;
+          targetQuat = null;
+          angVel.x = 0;
+          angVel.y = 0;
+        } else if (activePointers.size >= 2) {
+          // Lock rotation cleanly for the entire pinch gesture!
+          pinchLock = true;
+          isDragging = true;
+          angVel.x = 0;
+          angVel.y = 0;
+          targetQuat = null;
+          const pts = Array.from(activePointers.values());
+          pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          pinchStartCamDist = cameraDist;
+        }
+      });
+
+      wrap.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size >= 2 && pinchStartDist) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const ratio = pinchStartDist / Math.max(dist, 24);
+          cameraDist = Math.max(3.2, Math.min(8.6, pinchStartCamDist * ratio));
+          return;
+        }
+
+        // Do NOT spin if still in pinchLock (after lifting one finger of a 2-finger pinch!)
+        if (pinchLock) return;
+
+        if (activePointers.size === 1 && lastPos && dragStart) {
+          const dx = e.clientX - lastPos.x;
+          const dy = e.clientY - lastPos.y;
+          const totalMoved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+          if (totalMoved > 9) {
+            isDragging = true;
+            if (!gestureDismissed) {
+              gestureDismissed = true;
+              document.getElementById('gesture-cue').style.opacity = '0';
+            }
+          }
+
+          if (isDragging) {
+            if (activeMode === '2d') {
+              // Gentle pan in 2D mode
+              const panScale = cameraDist * 0.0014;
+              panOffset.x = Math.max(-1.4, Math.min(1.4, panOffset.x - dx * panScale));
+              panOffset.y = Math.max(-1.4, Math.min(1.4, panOffset.y + dy * panScale));
+            } else {
+              const rotSpeed = 0.0065;
+              const qY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * rotSpeed);
+              const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * rotSpeed);
+              stageRoot.quaternion.premultiply(qY).premultiply(qX).normalize();
+              angVel.y = dx * rotSpeed * 0.68;
+              angVel.x = dy * rotSpeed * 0.68;
+            }
+          }
+          lastPos = { x: e.clientX, y: e.clientY };
+        }
+      });
+
+      function endPointer(e) {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.delete(e.pointerId);
+
+        if (activePointers.size === 0) {
+          if (!pinchLock && !isDragging && dragStart) {
+            const elapsed = performance.now() - dragStart.time;
+            if (elapsed < 340) {
+              const hitId = pickTappedItem(e.clientX, e.clientY);
+              if (hitId) handleItemTap(hitId);
+            }
+          }
+          pinchStartDist = null;
+          pinchLock = false;
+          dragStart = null;
+          lastPos = null;
+          isDragging = false;
+        }
+      }
+
+      wrap.addEventListener('pointerup', endPointer);
+      wrap.addEventListener('pointercancel', endPointer);
+
+      wrap.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cameraDist = Math.max(3.2, Math.min(8.6, cameraDist + e.deltaY * 0.003));
+      }, { passive: false });
+
+      // =========================================================================
+      // 11. UI CONTROLS, LEVEL PICKER & CUSTOMIZE DRAWER
+      // =========================================================================
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = btn.dataset.mode;
+          if (m === activeMode) return;
+          const unlocked = saveData.unlockedByMode[m] || 1;
+          const idx = Math.min(unlocked - 1, MODE_LEVELS[m].length - 1);
+          startLevel(MODE_LEVELS[m][idx]);
+        });
+      });
+
+      function renderLevelsGrid() {
+        const list = MODE_LEVELS[activeMode];
+        const unlocked = saveData.unlockedByMode[activeMode] || 1;
+        const starsMap = saveData.starsByMode[activeMode] || {};
+        const modeTitle = activeMode === '2d' ? '2D Grid' : activeMode === 'layers' ? 'Layered 3D' : '3D Cube';
+        document.getElementById('levels-modal-title').textContent = `${modeTitle} Levels (1–30)`;
+
+        const grid = document.getElementById('levels-grid');
+        grid.innerHTML = '';
+        list.forEach((lvl) => {
+          const isUnlocked = lvl.id <= unlocked;
+          const stars = starsMap[lvl.id] || 0;
+          const isCurrent = !currentLevelCfg.isEndless && !currentLevelCfg.isCustom && currentLevelCfg.id === lvl.id;
+          const sizeTag = activeMode === 'layers' ? `${lvl.grid}³` : `${lvl.grid}×${lvl.grid}`;
+
+          const btn = document.createElement('button');
+          btn.className = `btn-tap rounded-2xl p-2.5 text-left border transition-all ${
+            isCurrent
+              ? 'bg-sky-500/25 border-sky-400'
+              : isUnlocked
+              ? 'bg-white/5 border-white/15 hover:bg-white/10'
+              : 'bg-white/5 border-white/5 opacity-55 hover:opacity-80'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm font-black">${lvl.id}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                lvl.objective === 'red' ? 'bg-rose-500/20 text-rose-400' : 'bg-sky-500/20 text-sky-400'
+              }">${lvl.objective === 'red' ? 'RED' : sizeTag}</span>
+            </div>
+            <div class="text-[11px] font-semibold truncate opacity-85 mb-1">${lvl.name}</div>
+            <div class="flex gap-0.5">
+              ${[1, 2, 3].map(s => `<span class="text-[10px] ${s <= stars ? 'text-amber-400' : 'opacity-25'}">★</span>`).join('')}
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            document.getElementById('modal-levels').classList.add('hidden');
+            startLevel(lvl);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      document.getElementById('btn-levels').addEventListener('click', () => {
+        renderLevelsGrid();
+        document.getElementById('modal-levels').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-levels').addEventListener('click', () => {
+        document.getElementById('modal-levels').classList.add('hidden');
+      });
+      document.getElementById('btn-endless').addEventListener('click', () => {
+        document.getElementById('modal-levels').classList.add('hidden');
+        launchEscalatingEndless(activeMode);
+      });
+
+      // --- CUSTOMIZE MODAL LOGIC ---
+      const SIZE_OPTIONS = {
+        '2d': [5, 6, 7, 9],
+        'cube': [3, 4, 5, 6],
+        'layers': [3, 4, 5]
+      };
+
+      function syncCustomModalUI() {
+        const c = saveData.custom;
+        const sizes = SIZE_OPTIONS[c.mode];
+        if (!sizes.includes(c.size)) c.size = sizes[1] || sizes[0];
+
+        document.querySelectorAll('.custom-opt-mode').forEach(b => {
+          const on = b.dataset.val === c.mode;
+          b.className = `custom-opt-mode btn-tap py-2.5 rounded-xl font-bold border ${
+            on ? 'bg-sky-500 text-white border-sky-400 shadow' : 'border-white/15 bg-white/5 opacity-80'
+          }`;
+        });
+        document.querySelectorAll('.custom-opt-diff').forEach(b => {
+          const on = b.dataset.val === c.diff;
+          b.className = `custom-opt-diff btn-tap py-2.5 rounded-xl font-bold border ${
+            on ? 'bg-violet-500 text-white border-violet-400 shadow' : 'border-white/15 bg-white/5 opacity-80'
+          }`;
+        });
+        document.querySelectorAll('.custom-opt-obj').forEach(b => {
+          const on = b.dataset.val === c.objective;
+          b.className = `custom-opt-obj btn-tap py-2.5 rounded-xl font-bold border ${
+            on ? 'bg-rose-500 text-white border-rose-400 shadow' : 'border-white/15 bg-white/5 opacity-80'
+          }`;
+        });
+
+        document.getElementById('custom-size-readout').textContent =
+          c.mode === 'layers' ? `${c.size}×${c.size}×${c.size}` : `${c.size}×${c.size}`;
+
+        const sizeGroup = document.getElementById('custom-size-group');
+        sizeGroup.innerHTML = '';
+        sizes.forEach(sz => {
+          const on = c.size === sz;
+          const btn = document.createElement('button');
+          btn.className = `btn-tap py-2 rounded-xl font-bold border ${
+            on ? 'bg-sky-500 text-white border-sky-400 shadow' : 'border-white/15 bg-white/5 opacity-80'
+          }`;
+          btn.textContent = c.mode === 'layers' ? `${sz}³` : `${sz}×${sz}`;
+          btn.addEventListener('click', () => {
+            c.size = sz;
+            saveProgress();
+            syncCustomModalUI();
+          });
+          sizeGroup.appendChild(btn);
+        });
+
+        const tog = document.getElementById('toggle-face-tints');
+        tog.className = `btn-tap w-12 h-7 rounded-full p-1 transition-colors flex items-center ${
+          saveData.faceTints ? 'bg-sky-500' : 'bg-slate-600'
+        }`;
+        tog.firstElementChild.style.transform = saveData.faceTints ? 'translateX(20px)' : 'translateX(0px)';
+      }
+
+      document.querySelectorAll('.custom-opt-mode').forEach(b => {
+        b.addEventListener('click', () => {
+          saveData.custom.mode = b.dataset.val;
+          saveProgress();
+          syncCustomModalUI();
+        });
+      });
+      document.querySelectorAll('.custom-opt-diff').forEach(b => {
+        b.addEventListener('click', () => {
+          saveData.custom.diff = b.dataset.val;
+          saveProgress();
+          syncCustomModalUI();
+        });
+      });
+      document.querySelectorAll('.custom-opt-obj').forEach(b => {
+        b.addEventListener('click', () => {
+          saveData.custom.objective = b.dataset.val;
+          saveProgress();
+          syncCustomModalUI();
+        });
+      });
+
+      document.getElementById('toggle-face-tints').addEventListener('click', () => {
+        saveData.faceTints = !saveData.faceTints;
+        saveProgress();
+        syncCustomModalUI();
+        applyTheme(saveData.themeIndex);
+      });
+
+      document.getElementById('btn-customize').addEventListener('click', () => {
+        saveData.custom.mode = activeMode;
+        syncCustomModalUI();
+        document.getElementById('modal-custom').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-custom').addEventListener('click', () => {
+        document.getElementById('modal-custom').classList.add('hidden');
+      });
+
+      document.getElementById('btn-launch-custom').addEventListener('click', () => {
+        document.getElementById('modal-custom').classList.add('hidden');
+        const c = saveData.custom;
+        const densityMul = c.diff === 'standard' ? 0.82 : c.diff === 'hard' ? 1.0 : 1.18;
+        let targetCount, maxLen;
+        if (c.mode === '2d') {
+          targetCount = Math.floor(c.size * c.size * 0.40 * densityMul);
+          maxLen = c.diff === 'expert' ? 8 : c.diff === 'hard' ? 6 : 5;
+        } else if (c.mode === 'cube') {
+          targetCount = Math.floor(6 * c.size * c.size * 0.28 * densityMul);
+          maxLen = c.diff === 'expert' ? 7 : c.diff === 'hard' ? 6 : 5;
+        } else {
+          const fill = c.diff === 'standard' ? 0.78 : c.diff === 'hard' ? 0.92 : 1.0;
+          targetCount = Math.max(16, Math.floor(c.size * c.size * c.size * fill));
+          maxLen = 1;
+        }
+        startLevel({
+          id: '★',
+          gameMode: c.mode,
+          name: `Custom ${c.diff[0].toUpperCase() + c.diff.slice(1)}`,
+          grid: c.size,
+          objective: c.objective,
+          seed: Date.now() % 999999,
+          targetCount,
+          maxLen,
+          isEndless: false,
+          isCustom: true
+        });
+        showToast('Custom puzzle generated!', 'bg-violet-400');
+      });
+
+      // Bottom dock buttons
+      document.getElementById('btn-hint').addEventListener('click', triggerHint);
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        startLevel(currentLevelCfg);
+        showToast('Stage reset', 'bg-sky-400');
+      });
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        applyTheme(saveData.themeIndex + 1);
+        showToast(`Theme: ${getCurrentTheme().label}`, 'bg-fuchsia-400');
+      });
+      document.getElementById('btn-center').addEventListener('click', () => {
+        panOffset.x = 0;
+        panOffset.y = 0;
+        if (activeMode === '2d') {
+          cameraDist = window.innerWidth < 460 ? 5.2 : 4.4;
+        } else {
+          targetQuat = DEFAULT_3D_QUAT.clone();
+          cameraDist = window.innerWidth < 460 ? 5.9 : 5.2;
+          angVel.x = 0;
+          angVel.y = 0;
+        }
+      });
+
+      function updateSoundIcon() {
+        const btn = document.getElementById('btn-sound');
+        btn.innerHTML = Sound.muted
+          ? '<i data-lucide="volume-x" class="w-4 h-4 opacity-60"></i>'
+          : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        if (window.lucide) lucide.createIcons();
+      }
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        Sound.muted = !Sound.muted;
+        saveData.muted = Sound.muted;
+        saveProgress();
+        updateSoundIcon();
+        showToast(Sound.muted ? 'Sound muted' : 'Sound on', 'bg-sky-400');
+      });
+
+      document.getElementById('btn-help').addEventListener('click', () => {
+        document.getElementById('modal-help').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-help').addEventListener('click', () => {
+        document.getElementById('modal-help').classList.add('hidden');
+      });
+      document.getElementById('btn-got-it').addEventListener('click', () => {
+        document.getElementById('modal-help').classList.add('hidden');
+      });
+
+      document.getElementById('btn-next-level').addEventListener('click', () => {
+        document.getElementById('modal-win').classList.add('hidden');
+        if (currentLevelCfg.isCustom) {
+          document.getElementById('btn-launch-custom').click();
+        } else if (currentLevelCfg.isEndless) {
+          launchEscalatingEndless(activeMode);
+        } else {
+          const list = MODE_LEVELS[activeMode];
+          if (currentLevelCfg.id < list.length) {
+            startLevel(list[currentLevelCfg.id]); // id is 1-based, so [id] is next!
+          } else {
+            // Completed Level 30 -> smoothly transition to Endless #1 instead of wrapping to Level 1!
+            launchEscalatingEndless(activeMode);
+          }
+        }
+      });
+
+      document.getElementById('btn-replay-level').addEventListener('click', () => {
+        document.getElementById('modal-win').classList.add('hidden');
+        startLevel(currentLevelCfg);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'h' || e.key === 'H') triggerHint();
+        if (e.key === 'r' || e.key === 'R') startLevel(currentLevelCfg);
+      });
+
+      // =========================================================================
+      // 12. RESIZE, ORIENTATION BEARING & RENDER LOOP
+      // =========================================================================
+      const bearingTextEl = document.getElementById('bearing-text');
+      const bearingDotEl = document.getElementById('bearing-dot');
+      let lastBearingFace = -1;
+
+      function updateOrientationBearing() {
+        if (activeMode === '2d') return;
+        const camFwd = new THREE.Vector3(0, 0, 1);
+        let bestFace = 0;
+        let bestDot = -2;
+        for (let i = 0; i < 6; i++) {
+          const worldNormal = FACES[i].n.clone().applyQuaternion(stageRoot.quaternion);
+          const d = worldNormal.dot(camFwd);
+          if (d > bestDot) { bestDot = d; bestFace = i; }
+        }
+        if (bestFace !== lastBearingFace) {
+          lastBearingFace = bestFace;
+          bearingTextEl.textContent = FACES[bestFace].name;
+          bearingDotEl.style.backgroundColor = getCurrentTheme().faceAccentDots[bestFace];
+        }
+      }
+
+      function handleResize() {
+        const w = wrap.clientWidth || window.innerWidth;
+        const h = wrap.clientHeight || window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener('resize', handleResize);
+
+      let lastFrame = performance.now();
+      let rafId = null;
+
+      function animate(now) {
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+
+        // Smooth camera zoom & 2D pan
+        camera.position.z += (cameraDist - camera.position.z) * Math.min(1, dt * 11);
+        camera.position.x += (panOffset.x - camera.position.x) * Math.min(1, dt * 12);
+        camera.position.y += (panOffset.y - camera.position.y) * Math.min(1, dt * 12);
+
+        if (activeMode !== '2d') {
+          if (targetQuat) {
+            stageRoot.quaternion.slerp(targetQuat, Math.min(1, dt * 7.5));
+            if (stageRoot.quaternion.angleTo(targetQuat) < 0.01) {
+              stageRoot.quaternion.copy(targetQuat);
+              targetQuat = null;
+            }
+          } else if (!isDragging && !pinchLock && (Math.abs(angVel.x) > 0.0002 || Math.abs(angVel.y) > 0.0002)) {
+            const qY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angVel.y);
+            const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), angVel.x);
+            stageRoot.quaternion.premultiply(qY).premultiply(qX).normalize();
+            const damp = Math.pow(0.035, dt);
+            angVel.x *= damp;
+            angVel.y *= damp;
+          }
+          updateOrientationBearing();
+        }
+
+        const theme = getCurrentTheme();
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.0065);
+
+        for (const [id, vis] of visuals.entries()) {
+          if (vis.state === 'exiting') {
+            vis.animTime += dt;
+            const speed = 5.6 + vis.animTime * 9.5;
+            vis.animOffset += speed * dt;
+
+            if (vis.kind === 'arrow') {
+              updateArrowGeometry(vis, vis.animOffset);
+              const fadeStart = vis.pathData.totalLen * 0.65;
+              if (vis.animOffset > fadeStart) {
+                const t = Math.min(1, (vis.animOffset - fadeStart) / 1.55);
+                vis.mat.opacity = 1 - t;
+                if (t >= 1) {
+                  vis.state = 'done';
+                  itemsGroup.remove(vis.group);
+                  vis.mat.dispose();
+                  visuals.delete(id);
+                }
+              }
+            } else {
+              // Layered voxel shoots straight out!
+              vis.group.position.copy(vis.basePos).addScaledVector(vis.exitDir, vis.animOffset);
+              const t = Math.min(1, vis.animOffset / 2.6);
+              vis.mat.opacity = 1 - t;
+              vis.arrowMat.opacity = 1 - t;
+              vis.edgeMat.opacity = (1 - t) * 0.25;
+              if (t >= 1) {
+                vis.state = 'done';
+                itemsGroup.remove(vis.group);
+                vis.mat.dispose();
+                vis.arrowMat.dispose();
+                vis.edgeMat.dispose();
+                vis.edgeGeo.dispose();
+                visuals.delete(id);
+              }
+            }
+          } else if (vis.state === 'bonk') {
+            vis.animTime += dt;
+            const dur = 0.22;
+            if (vis.animTime >= dur) {
+              vis.state = 'idle';
+              if (vis.kind === 'arrow') updateArrowGeometry(vis, 0);
+              else vis.group.position.copy(vis.basePos);
+            } else {
+              const bump = Math.sin((vis.animTime / dur) * Math.PI) * 0.13;
+              if (vis.kind === 'arrow') updateArrowGeometry(vis, bump);
+              else vis.group.position.copy(vis.basePos).addScaledVector(vis.exitDir, bump);
+            }
+          }
+
+          if (vis.state === 'idle' || vis.state === 'bonk') {
+            const baseEmissive = vis.kind === 'voxel' ? theme.emissiveStrength * 0.65 : theme.emissiveStrength;
+            if (vis.flashTimer > 0) {
+              vis.flashTimer = Math.max(0, vis.flashTimer - dt);
+              const f = Math.sin(vis.flashTimer * 28) * 0.5 + 0.5;
+              vis.mat.color.copy(vis.baseColor).lerp(new THREE.Color(0xff3b30), f);
+              vis.mat.emissive.setHex(0xff3b30);
+              vis.mat.emissiveIntensity = 0.9 * f;
+            } else if (vis.hintTimer > 0) {
+              vis.hintTimer = Math.max(0, vis.hintTimer - dt);
+              vis.mat.color.copy(vis.baseColor).lerp(new THREE.Color(0xfef08a), pulse * 0.72);
+              vis.mat.emissive.setHex(0xfacc15);
+              vis.mat.emissiveIntensity = 0.45 + pulse * 0.9;
+            } else if (vis.item.isRed) {
+              vis.mat.color.copy(vis.baseColor);
+              vis.mat.emissive.copy(vis.baseColor);
+              vis.mat.emissiveIntensity = 0.45 + pulse * 0.45;
+            } else {
+              vis.mat.color.copy(vis.baseColor);
+              vis.mat.emissive.copy(vis.baseColor);
+              vis.mat.emissiveIntensity = baseEmissive;
+            }
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            particlesGroup.remove(p.mesh);
+            p.mat.dispose();
+            particles.splice(i, 1);
+          } else {
+            p.mesh.position.addScaledVector(p.vel, dt);
+            const k = 1 - p.life / p.maxLife;
+            p.mat.opacity = k;
+            p.mesh.scale.setScalar(k);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        if (window.lucide) lucide.createIcons();
+        updateSoundIcon();
+        handleResize();
+        applyTheme(saveData.themeIndex);
+        const startMode = saveData.mode || 'cube';
+        const unlocked = saveData.unlockedByMode[startMode] || 1;
+        const idx = Math.min(unlocked - 1, MODE_LEVELS[startMode].length - 1);
+        startLevel(MODE_LEVELS[startMode][idx]);
+        if (rafId) cancelAnimationFrame(rafId);
+        lastFrame = performance.now();
+        rafId = requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
