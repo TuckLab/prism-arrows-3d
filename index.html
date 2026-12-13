@@ -389,6 +389,15 @@
               <span class="w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-5"></span>
             </button>
           </div>
+          <div class="flex items-center justify-between py-1">
+            <div>
+              <div class="font-bold text-sm">Faint Grid Lines</div>
+              <div class="opacity-65 text-[11px]">Subtle alignment lanes to trace lined-up arrows</div>
+            </div>
+            <button id="toggle-grid-lines" class="btn-tap w-12 h-7 rounded-full p-1 transition-colors bg-sky-500 flex items-center" aria-label="Toggle faint grid lines">
+              <span class="w-5 h-5 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -454,7 +463,8 @@
           layerTints: [0x112244, 0x261547, 0x3b260b], // Outer -> Mid -> Core shell tints
           faceAccentDots: ['#38bdf8', '#a78bfa', '#2dd4bf', '#f472b6', '#60a5fa', '#94a3b8'],
           cubeEdgeColor: 0x38bdf8,
-          gridColor: 0x1e3561,
+          gridColor: 0x4b74b8,
+          gridOpacity: 0.28,
           boardBg: 0x0d162c,
           arrowColors: [0xf8fafc, 0xf8fafc, 0xf8fafc, 0xf8fafc, 0xfacc15, 0x4ade80],
           layerArrowPalettes: [
@@ -478,7 +488,8 @@
           layerTints: [0xfffbeb, 0xfde68a, 0xfed7aa],
           faceAccentDots: ['#d97706', '#b45309', '#0284c7', '#dc2626', '#eab308', '#78350f'],
           cubeEdgeColor: 0x92400e,
-          gridColor: 0xe6d5b0,
+          gridColor: 0xc2a878,
+          gridOpacity: 0.34,
           boardBg: 0xfffbeb,
           arrowColors: [0x29180d, 0x29180d, 0x29180d, 0x29180d, 0x3b2212, 0x1c1008],
           layerArrowPalettes: [
@@ -502,7 +513,8 @@
           layerTints: [0xffffff, 0xe0f2fe, 0xfef3c7],
           faceAccentDots: ['#0284c7', '#6366f1', '#0d9488', '#db2777', '#2563eb', '#64748b'],
           cubeEdgeColor: 0x94a3b8,
-          gridColor: 0xe2e8f0,
+          gridColor: 0x94a3b8,
+          gridOpacity: 0.28,
           boardBg: 0xffffff,
           arrowColors: [0x0f172a, 0x0f172a, 0x0f172a, 0x0f172a, 0x1e293b, 0x0f172a],
           layerArrowPalettes: [
@@ -526,7 +538,8 @@
           layerTints: [0x304057, 0x3b325c, 0x473822],
           faceAccentDots: ['#7dd3fc', '#c4b5fd', '#5eead4', '#f9a8d4', '#93c5fd', '#cbd5e1'],
           cubeEdgeColor: 0x94a3b8,
-          gridColor: 0x475569,
+          gridColor: 0x94a3b8,
+          gridOpacity: 0.22,
           boardBg: 0x253244,
           arrowColors: [0xf1f5f9, 0xf1f5f9, 0xe2e8f0, 0x7dd3fc, 0xfde047, 0xf1f5f9],
           layerArrowPalettes: [
@@ -611,24 +624,24 @@
           let grid, maxLen, fillTarget, shape = 'rect', layers = 1;
 
           if (gameMode === '2d') {
-            // Ultra-dense 2D mazes: 16x16 right from Level 1 up to 24x24!
-            grid = i <= 5 ? 16 : i <= 12 ? 18 : i <= 20 ? 20 : i <= 26 ? 22 : 24;
+            // Ultra-dense 2D labyrinths: 18x18 up to 26x26 with long winding tails
+            grid = i <= 5 ? 18 : i <= 12 ? 20 : i <= 20 ? 22 : i <= 26 ? 24 : 26;
             if (i === 4 || i === 19) shape = 'cross';
             else if (i === 7 || i === 22) shape = 'bear';
             else if (i === 14 || i === 27) shape = 'heart';
             fillTarget = 0.99;
-            maxLen = i <= 6 ? 12 : i <= 16 ? 15 : 18;
+            maxLen = i <= 6 ? 22 : i <= 16 ? 28 : 34;
           } else if (gameMode === 'cube') {
-            // Wall-to-wall dense 3D maze cubes: 8x8 -> 10x10 -> 12x12 -> 14x14
-            grid = i <= 6 ? 8 : i <= 15 ? 10 : i <= 24 ? 12 : 14;
-            fillTarget = 0.97;
-            maxLen = i <= 6 ? 9 : i <= 16 ? 12 : 15;
+            // Wall-to-wall dense 3D maze cubes: 12x12 -> 14x14 -> 16x16 -> 18x18
+            grid = i <= 5 ? 12 : i <= 12 ? 14 : i <= 21 ? 16 : 18;
+            fillTarget = 0.99;
+            maxLen = i <= 5 ? 20 : i <= 14 ? 26 : 32;
           } else {
             // Nested Concentric Arrow-Line Cube Layers (2 layers -> 3 layers!)
             layers = i <= 12 ? 2 : 3;
-            grid = i <= 6 ? 6 : i <= 18 ? 8 : 10; // Outer layer grid size
-            fillTarget = 0.95;
-            maxLen = i <= 10 ? 8 : 11;
+            grid = i <= 6 ? 8 : i <= 18 ? 10 : 12; // Outer layer grid size
+            fillTarget = 0.96;
+            maxLen = i <= 10 ? 14 : 18;
           }
 
           list.push({
@@ -672,7 +685,10 @@
           const raw = localStorage.getItem('prism_arrows_3d_save_v4');
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && parsed.unlockedByMode) return parsed;
+            if (parsed && parsed.unlockedByMode) {
+              if (typeof parsed.showGrid !== 'boolean') parsed.showGrid = true;
+              return parsed;
+            }
           }
         } catch (e) {}
         return {
@@ -682,8 +698,9 @@
           endlessCount: { '2d': 1, 'cube': 1, 'layers': 1 },
           themeIndex: 0,
           faceTints: true,
+          showGrid: true,
           muted: false,
-          custom: { mode: 'cube', diff: 'hard', size: 10, layers: 2, shape: 'rect', objective: 'clear' }
+          custom: { mode: 'cube', diff: 'hard', size: 14, layers: 2, shape: 'rect', objective: 'clear' }
         };
       }
 
@@ -950,7 +967,7 @@
         return null;
       }
 
-      // Generate ONE guaranteed-solvable single-layer maze (either 2D board or 3D cube shell)
+      // Generate ONE 100%-guaranteed-solvable single-layer maze via constructive reverse-peel growth
       function generateSingleMazeLayer(N, is2D, shape, seed, maxLen, fillTarget, layerIdx, idOffset) {
         const rng = mulberry32(seed);
         const occupied = new Set();
@@ -972,174 +989,187 @@
           for (let u = 0; u < N; u++) {
             for (let v = 0; v < N; v++) {
               if (is2D && !isCellIn2DShape(u, v, N, shape)) continue;
-              allCells.push({ f, u, v });
+              const distCenter = Math.hypot(u - (N - 1) / 2, v - (N - 1) / 2);
+              allCells.push({ f, u, v, rank: distCenter + rng() * (N * 0.35) });
               validSet.add(cellKey(f, u, v));
             }
           }
         }
+        // Place inner arrows first (buried deep) and outer arrows later (free to exit)
+        allCells.sort((a, b) => a.rank - b.rank);
 
-        const targetFillCells = Math.floor(allCells.length * (fillTarget || 0.97));
+        const targetFillCells = Math.floor(allCells.length * (fillTarget || 0.99));
 
-        function tryGrow(start, minLen, capLen) {
-          const desiredLen = minLen + Math.floor(rng() * Math.max(1, capLen - minLen + 1));
-          const path = [start];
-          const pathSet = new Set([cellKey(start.f, start.u, start.v)]);
-          let cur = start;
-          let lastDir = Math.floor(rng() * 4);
-
-          for (let step = 1; step < desiredLen; step++) {
-            const dirs = shuffle([0, 1, 2, 3]);
-            let picked = null;
-            for (const d of dirs) {
-              let nxt;
-              if (is2D) {
-                const nu = cur.u + DIRS_2D[d].du;
-                const nv = cur.v + DIRS_2D[d].dv;
-                if (nu < 0 || nu >= N || nv < 0 || nv >= N) continue;
-                nxt = { f: 0, u: nu, v: nv, d, wrapped: false };
-              } else {
-                nxt = stepCellCube(cur.f, cur.u, cur.v, d, N);
-              }
-              const k = cellKey(nxt.f, nxt.u, nxt.v);
-              if (!validSet.has(k) || occupied.has(k) || pathSet.has(k)) continue;
-              picked = nxt;
-              if (!is2D && nxt.wrapped && rng() < 0.70) break;
-              if (d !== lastDir && rng() < 0.78) break;
-            }
-            if (!picked) break;
-            path.push({ f: picked.f, u: picked.u, v: picked.v });
-            pathSet.add(cellKey(picked.f, picked.u, picked.v));
-            cur = picked;
-            lastDir = picked.d;
+        function stepFrom(cell, d) {
+          if (is2D) {
+            const nu = cell.u + DIRS_2D[d].du;
+            const nv = cell.v + DIRS_2D[d].dv;
+            if (nu < 0 || nu >= N || nv < 0 || nv >= N) return null;
+            return { f: 0, u: nu, v: nv, d, wrapped: false };
           }
+          return stepCellCube(cell.f, cell.u, cell.v, d, N);
+        }
 
-          if (path.length < 2) return false;
-          const headDir = computeHeadDir(path, N, is2D);
-          const candidate = {
-            id: nextId++,
-            layerIdx,
-            cells: path,
-            headDir,
-            colorIdx: (nextId - 2) % 6,
-            isRed: false
-          };
-          if (selfBlocksArrow(candidate, N)) {
-            const rev = path.slice().reverse();
-            candidate.cells = rev;
-            candidate.headDir = computeHeadDir(rev, N, is2D);
-            if (selfBlocksArrow(candidate, N)) return false;
+        function rayClear(f, u, v, d) {
+          const { du, dv } = DIRS_2D[d];
+          let cu = u + du, cv = v + dv;
+          while (cu >= 0 && cu < N && cv >= 0 && cv < N) {
+            if (occupied.has(cellKey(f, cu, cv))) return false;
+            cu += du; cv += dv;
           }
-          for (const c of candidate.cells) occupied.add(cellKey(c.f, c.u, c.v));
-          arrows.push(candidate);
           return true;
         }
 
-        // Pass 1: Long winding labyrinth snakes
-        shuffle(allCells);
-        for (const start of allCells) {
-          if (occupied.size >= targetFillCells) break;
-          if (occupied.has(cellKey(start.f, start.u, start.v))) continue;
-          tryGrow(start, Math.min(4, maxLen), maxLen);
+        function cellInRay(head, headDir, cell) {
+          if (cell.f !== head.f) return false;
+          const { du, dv } = DIRS_2D[headDir];
+          const dx = cell.u - head.u;
+          const dy = cell.v - head.v;
+          if (du !== 0) return dy === 0 && dx * du > 0;
+          return dx === 0 && dy * dv > 0;
         }
 
-        // Pass 2: Medium filler snakes
-        shuffle(allCells);
-        for (const start of allCells) {
-          if (occupied.size >= targetFillCells) break;
-          if (occupied.has(cellKey(start.f, start.u, start.v))) continue;
-          tryGrow(start, 2, 6);
-        }
+        function growFromValidHead(head, minLen, capLen) {
+          if (occupied.has(cellKey(head.f, head.u, head.v))) return false;
+          const dirs = shuffle([0, 1, 2, 3]);
+          let chosenDir = -1;
+          let neck = null;
 
-        // Pass 3: Tight 2-cell gap filler so 2D & Cube reach near wall-to-wall density!
-        shuffle(allCells);
-        for (const start of allCells) {
-          if (occupied.size >= targetFillCells) break;
-          if (occupied.has(cellKey(start.f, start.u, start.v))) continue;
-          tryGrow(start, 2, 3);
-        }
+          // Pick a head direction whose entire exit ray is currently empty of earlier arrows
+          for (const d of dirs) {
+            if (!rayClear(head.f, head.u, head.v, d)) continue;
+            const backDir = (d + 2) % 4;
+            const nb = stepFrom(head, backDir);
+            if (!nb) continue;
+            const nk = cellKey(nb.f, nb.u, nb.v);
+            if (!validSet.has(nk) || occupied.has(nk)) continue;
+            if (cellInRay(head, d, nb)) continue;
+            chosenDir = d;
+            neck = nb;
+            break;
+          }
+          if (chosenDir === -1) return false;
 
-        // Pass 4: Smart non-destructive cycle-breaking (reverse & split)
-        let solveRes = fastSolveArrows(arrows, N);
-        let attempts = 0;
-        while (!solveRes.solvable && attempts < 280) {
-          attempts++;
-          let fixed = false;
-          const stuck = solveRes.remaining;
-          // Prioritize reversing arrows with lowest in-degree (closest to being free!)
-          stuck.sort((a, b) => (solveRes.inDeg.get(a.id) || 0) - (solveRes.inDeg.get(b.id) || 0));
+          const desiredLen = minLen + Math.floor(rng() * Math.max(1, capLen - minLen + 1));
+          const revPath = [
+            { f: head.f, u: head.u, v: head.v },
+            { f: neck.f, u: neck.u, v: neck.v }
+          ];
+          const pathSet = new Set([
+            cellKey(head.f, head.u, head.v),
+            cellKey(neck.f, neck.u, neck.v)
+          ]);
+          let cur = neck;
+          let lastDir = neck.d;
 
-          for (let i = 0; i < Math.min(stuck.length, 16); i++) {
-            const a = stuck[i];
-            const origCells = a.cells;
-            const origDir = a.headDir;
-            const rev = origCells.slice().reverse();
-            a.cells = rev;
-            a.headDir = computeHeadDir(rev, N, is2D);
-            if (!selfBlocksArrow(a, N)) {
-              const after = fastSolveArrows(arrows, N);
-              if (after.remaining.length < stuck.length) {
-                solveRes = after;
-                fixed = true;
-                break;
+          for (let step = 2; step < desiredLen; step++) {
+            let best = null;
+            let bestScore = -1e9;
+            for (const d of shuffle([0, 1, 2, 3])) {
+              const nxt = stepFrom(cur, d);
+              if (!nxt) continue;
+              const k = cellKey(nxt.f, nxt.u, nxt.v);
+              if (!validSet.has(k) || occupied.has(k) || pathSet.has(k)) continue;
+              if (cellInRay(head, chosenDir, nxt)) continue;
+
+              let deg = 0;
+              for (let dd = 0; dd < 4; dd++) {
+                const nn = stepFrom(nxt, dd);
+                if (!nn) continue;
+                const nnk = cellKey(nn.f, nn.u, nn.v);
+                if (validSet.has(nnk) && !occupied.has(nnk) && !pathSet.has(nnk)) deg++;
+              }
+              let score = (4 - deg) * 1.3 + rng() * 1.4;
+              if (d !== lastDir) score += 1.5;          // Crisp 90-degree maze turns
+              if (!is2D && nxt.wrapped) score += 1.65;  // Wrap seamlessly across cube edges
+              if (score > bestScore) {
+                bestScore = score;
+                best = nxt;
               }
             }
-            a.cells = origCells;
-            a.headDir = origDir;
+            if (!best) break;
+            revPath.push({ f: best.f, u: best.u, v: best.v });
+            pathSet.add(cellKey(best.f, best.u, best.v));
+            cur = best;
+            lastDir = best.d;
           }
 
-          if (!fixed) {
-            const longStuck = stuck.filter(a => a.cells.length >= 4);
-            if (longStuck.length > 0) {
-              const a = longStuck[Math.floor(rng() * Math.min(6, longStuck.length))];
-              const mid = Math.floor(a.cells.length / 2);
-              const p1 = a.cells.slice(0, mid);
-              const p2 = a.cells.slice(mid);
-              const a1 = { id: a.id, layerIdx, cells: p1, headDir: computeHeadDir(p1, N, is2D), colorIdx: a.colorIdx, isRed: false };
-              const a2 = { id: nextId++, layerIdx, cells: p2, headDir: computeHeadDir(p2, N, is2D), colorIdx: (nextId - 2) % 6, isRed: false };
-              if (!selfBlocksArrow(a1, N) && !selfBlocksArrow(a2, N)) {
-                const idx = arrows.indexOf(a);
-                arrows.splice(idx, 1, a1, a2);
-                solveRes = fastSolveArrows(arrows, N);
-                fixed = true;
-              }
-            }
-          }
-
-          if (!fixed) break;
+          const cells = revPath.reverse();
+          for (const c of cells) occupied.add(cellKey(c.f, c.u, c.v));
+          arrows.push({
+            id: nextId++,
+            layerIdx,
+            cells,
+            headDir: chosenDir,
+            colorIdx: (nextId - 2) % 6,
+            isRed: false
+          });
+          return true;
         }
 
-        // Pass 5: IRONCLAD UNCONDITIONAL GUARANTEE — mathematically impossible to leave any deadlock!
-        while (!solveRes.solvable && solveRes.remaining.length > 0) {
-          const stuck = solveRes.remaining;
-          // Try reversing first; if none reduces stuck count, remove 1 shortest deadlocked arrow
-          let reduced = false;
-          for (let i = 0; i < Math.min(stuck.length, 12); i++) {
-            const a = stuck[i];
-            const origCells = a.cells;
-            const origDir = a.headDir;
-            const rev = origCells.slice().reverse();
-            a.cells = rev;
-            a.headDir = computeHeadDir(rev, N, is2D);
-            if (!selfBlocksArrow(a, N)) {
-              const after = fastSolveArrows(arrows, N);
-              if (after.remaining.length < stuck.length) {
-                solveRes = after;
-                reduced = true;
-                break;
-              }
-            }
-            a.cells = origCells;
-            a.headDir = origDir;
-          }
-          if (!reduced) {
-            stuck.sort((x, y) => x.cells.length - y.cells.length);
-            const idx = arrows.indexOf(stuck[0]);
-            if (idx !== -1) arrows.splice(idx, 1);
-            else break;
-            solveRes = fastSolveArrows(arrows, N);
+        // Pass 1: Long winding labyrinth snakes from interior outward
+        const p1Min = Math.min(Math.max(9, Math.floor(maxLen * 0.45)), maxLen);
+        for (const c of allCells) {
+          if (occupied.size >= targetFillCells) break;
+          growFromValidHead(c, p1Min, maxLen);
+        }
+
+        // Pass 2: Medium-long snakes filling remaining valid heads
+        for (const c of shuffle(allCells.slice())) {
+          if (occupied.size >= targetFillCells) break;
+          growFromValidHead(c, Math.max(4, Math.floor(p1Min * 0.5)), Math.max(10, Math.floor(maxLen * 0.78)));
+        }
+
+        // Pass 3: Short filler snakes for any still-open valid heads
+        for (const c of shuffle(allCells.slice())) {
+          if (occupied.size >= targetFillCells) break;
+          growFromValidHead(c, 2, 10);
+        }
+
+        // Pass 4: Solvability-preserving tail-extension sweep to absorb remaining pockets!
+        // Because arrows clear in reverse index order (highest index first), a cell on arrow[k]'s
+        // forward ray may only be claimed by arrows with index > k (which clear before arrow[k]).
+        const maxRayOwner = new Map();
+        for (let idx = 0; idx < arrows.length; idx++) {
+          const a = arrows[idx];
+          const head = a.cells[a.cells.length - 1];
+          const { du, dv } = DIRS_2D[a.headDir];
+          let cu = head.u + du, cv = head.v + dv;
+          while (cu >= 0 && cu < N && cv >= 0 && cv < N) {
+            const k = cellKey(head.f, cu, cv);
+            const prev = maxRayOwner.get(k);
+            if (prev === undefined || idx > prev) maxRayOwner.set(k, idx);
+            cu += du; cv += dv;
           }
         }
 
+        let grew = true;
+        let rounds = 0;
+        const tailCap = maxLen + 10;
+        while (grew && rounds < 16 && occupied.size < targetFillCells) {
+          grew = false;
+          rounds++;
+          for (let idx = arrows.length - 1; idx >= 0; idx--) {
+            if (occupied.size >= targetFillCells) break;
+            const a = arrows[idx];
+            if (a.cells.length >= tailCap) continue;
+            const tail = a.cells[0];
+            for (const d of shuffle([0, 1, 2, 3])) {
+              const nxt = stepFrom(tail, d);
+              if (!nxt) continue;
+              const k = cellKey(nxt.f, nxt.u, nxt.v);
+              if (!validSet.has(k) || occupied.has(k)) continue;
+              const owner = maxRayOwner.get(k);
+              if (owner !== undefined && owner >= idx) continue;
+              a.cells.unshift({ f: nxt.f, u: nxt.u, v: nxt.v });
+              occupied.add(k);
+              grew = true;
+              break;
+            }
+          }
+        }
+
+        const solveRes = fastSolveArrows(arrows, N);
         return { arrows, peelOrder: solveRes.peelOrder, nextId };
       }
 
@@ -1282,17 +1312,18 @@
         }
       }
 
-      function buildArrowPath3D(arrow, N, half, is2D) {
+      function buildArrowPath3D(arrow, N, half, is2D, isLayered) {
         const cs = (2 * half) / N;
-        const elev = is2D ? 0.006 : 0.008;
+        const elev = is2D ? 0.004 : 0.0038;
         const pts = [];
-        const normals = [];
+        const segNormals = [];
 
         for (let i = 0; i < arrow.cells.length; i++) {
           const c = arrow.cells[i];
           if (is2D) {
-            pts.push(new THREE.Vector3(coordForIndex(c.u, N, half), coordForIndex(c.v, N, half), elev));
-            normals.push(new THREE.Vector3(0, 0, 1));
+            const p = new THREE.Vector3(coordForIndex(c.u, N, half), coordForIndex(c.v, N, half), elev);
+            if (i > 0) segNormals.push(new THREE.Vector3(0, 0, 1));
+            pts.push(p);
           } else {
             const p = cellToWorld(c.f, c.u, c.v, N, half, elev);
             const fn = FACES[c.f].n.clone();
@@ -1302,15 +1333,18 @@
                 const prevBase = cellToWorld(prev.f, prev.u, prev.v, N, half, 0);
                 const n1 = FACES[prev.f].n;
                 const n2 = FACES[c.f].n;
+                // Exact intersection line of the two elevated face planes (half + elev)
                 const edgePt = prevBase.clone().addScaledVector(n2, cs * 0.5);
-                pts.push(edgePt.clone().addScaledVector(n1, elev).addScaledVector(n2, elev * 0.55));
-                normals.push(n1.clone());
-                pts.push(edgePt.clone().addScaledVector(n2, elev).addScaledVector(n1, elev * 0.55));
-                normals.push(n2.clone());
+                const edgeCorner = edgePt.clone().addScaledVector(n1, elev).addScaledVector(n2, elev);
+                pts.push(edgeCorner);
+                segNormals.push(n1.clone());
+                pts.push(p);
+                segNormals.push(n2.clone());
+                continue;
               }
+              segNormals.push(fn);
             }
             pts.push(p);
-            normals.push(fn);
           }
         }
 
@@ -1327,21 +1361,21 @@
 
         return {
           pts,
-          normals,
+          segNormals,
           cumLen,
           totalLen: cumLen[cumLen.length - 1],
           exitDir,
           headNormal,
           cs,
-          halfW: cs * 0.13,        // Crisp lean maze line
-          headHalfW: cs * 0.35,    // Bold unmistakable arrowhead
-          headLen: cs * 0.45
+          halfW: cs * (isLayered ? 0.086 : 0.072),      // Sleek crisp thin labyrinth line
+          headHalfW: cs * (isLayered ? 0.24 : 0.215),   // Compact razor-sharp arrowhead
+          headLen: cs * (isLayered ? 0.36 : 0.34)
         };
       }
 
-      function sampleArrowPathWithNormal(pathData, dist) {
-        const { pts, normals, cumLen, totalLen, exitDir, headNormal } = pathData;
-        if (dist <= 0) return { pos: pts[0].clone(), n: normals[0].clone() };
+      function sampleArrowPathAt(pathData, dist) {
+        const { pts, segNormals, cumLen, totalLen, exitDir, headNormal } = pathData;
+        if (dist <= 0) return { pos: pts[0].clone(), n: (segNormals[0] || headNormal).clone() };
         if (dist >= totalLen) {
           return {
             pos: pts[pts.length - 1].clone().addScaledVector(exitDir, dist - totalLen),
@@ -1354,14 +1388,23 @@
             const t = (dist - cumLen[i - 1]) / segLen;
             return {
               pos: pts[i - 1].clone().lerp(pts[i], t),
-              n: normals[i].clone()
+              n: segNormals[i - 1].clone()
             };
           }
         }
         return { pos: pts[pts.length - 1].clone(), n: headNormal.clone() };
       }
 
-      // Build crisp flat-ribbon BufferGeometry where the shaft terminates cleanly at the arrowhead neck!
+      function sampleSegNormalAt(pathData, midDist) {
+        const { segNormals, cumLen, totalLen, headNormal } = pathData;
+        if (midDist >= totalLen) return headNormal;
+        for (let i = 1; i < cumLen.length; i++) {
+          if (midDist <= cumLen[i]) return segNormals[i - 1];
+        }
+        return headNormal;
+      }
+
+      // Build crisp flat-ribbon BufferGeometry: seamless 90° fold over cube edges & crisp elbows on faces
       function buildRibbonGeometry(pathData, slideOffset) {
         const { cumLen, totalLen, exitDir, headNormal, halfW, headHalfW, headLen } = pathData;
         const positions = [];
@@ -1370,30 +1413,9 @@
           positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
         }
 
-        function pushQuad(p1, p2, n, hw, extStart, extEnd) {
-          const diff = p2.clone().sub(p1);
-          const len = diff.length();
-          if (len < 1e-5) return;
-          const t = diff.divideScalar(len);
-          const s = new THREE.Vector3().crossVectors(n, t);
-          if (s.lengthSq() < 1e-6) return;
-          s.normalize().multiplyScalar(hw);
-
-          const a = extStart ? p1.clone().addScaledVector(t, -hw) : p1;
-          const b = extEnd ? p2.clone().addScaledVector(t, hw) : p2;
-
-          const v1 = a.clone().add(s);
-          const v2 = a.clone().sub(s);
-          const v3 = b.clone().add(s);
-          const v4 = b.clone().sub(s);
-          pushTri(v1, v2, v3);
-          pushTri(v2, v4, v3);
-        }
-
         const startD = slideOffset;
         const endD = slideOffset + totalLen;
-        // Stop shaft cleanly at the arrowhead notch so NO square line end ever pokes through!
-        const shaftEndD = Math.max(startD + 0.001, endD - headLen * 0.24);
+        const shaftEndD = Math.max(startD + 0.0005, endD - headLen * 0.24);
 
         const breaks = [startD];
         for (let i = 0; i < cumLen.length; i++) {
@@ -1403,18 +1425,47 @@
         }
         breaks.push(shaftEndD);
 
-        const sampled = breaks.map(d => sampleArrowPathWithNormal(pathData, d));
-        for (let i = 0; i < sampled.length - 1; i++) {
-          const a = sampled[i];
-          const b = sampled[i + 1];
-          const isLast = i === sampled.length - 2;
-          pushQuad(a.pos, b.pos, b.n, halfW, true, !isLast);
+        const segs = [];
+        for (let i = 0; i < breaks.length - 1; i++) {
+          const d1 = breaks[i];
+          const d2 = breaks[i + 1];
+          const p1 = sampleArrowPathAt(pathData, d1).pos;
+          const p2 = sampleArrowPathAt(pathData, d2).pos;
+          const diff = p2.clone().sub(p1);
+          const len = diff.length();
+          if (len < 1e-5) continue;
+          const t = diff.divideScalar(len);
+          const n = sampleSegNormalAt(pathData, (d1 + d2) * 0.5);
+          const s = new THREE.Vector3().crossVectors(n, t);
+          if (s.lengthSq() < 1e-6) continue;
+          s.normalize().multiplyScalar(halfW);
+          segs.push({ p1, p2, t, n, s });
         }
 
-        // Razor-sharp notched triangular arrowhead
-        const tipCenter = sampleArrowPathWithNormal(pathData, endD).pos;
+        for (let i = 0; i < segs.length; i++) {
+          const cur = segs[i];
+          const prev = i > 0 ? segs[i - 1] : null;
+          const next = i < segs.length - 1 ? segs[i + 1] : null;
+
+          // Extend by halfW ONLY at same-face 90° turns; NEVER extend past a cube edge crease!
+          const extStart = Boolean(prev && cur.n.dot(prev.n) > 0.9 && Math.abs(cur.t.dot(prev.t)) < 0.5);
+          const extEnd = Boolean(next && cur.n.dot(next.n) > 0.9 && Math.abs(cur.t.dot(next.t)) < 0.5);
+
+          const a = extStart ? cur.p1.clone().addScaledVector(cur.t, -halfW) : cur.p1;
+          const b = extEnd ? cur.p2.clone().addScaledVector(cur.t, halfW) : cur.p2;
+
+          const v1 = a.clone().add(cur.s);
+          const v2 = a.clone().sub(cur.s);
+          const v3 = b.clone().add(cur.s);
+          const v4 = b.clone().sub(cur.s);
+          pushTri(v1, v2, v3);
+          pushTri(v2, v4, v3);
+        }
+
+        // Sleek razor-sharp notched triangular arrowhead
+        const tipCenter = sampleArrowPathAt(pathData, endD).pos;
         const side = new THREE.Vector3().crossVectors(headNormal, exitDir).normalize();
-        const tipPt = tipCenter.clone().addScaledVector(exitDir, headLen * 0.48);
+        const tipPt = tipCenter.clone().addScaledVector(exitDir, headLen * 0.50);
         const wingL = tipCenter.clone().addScaledVector(exitDir, -headLen * 0.44).addScaledVector(side, headHalfW);
         const wingR = tipCenter.clone().addScaledVector(exitDir, -headLen * 0.44).addScaledVector(side, -headHalfW);
         const notch = tipCenter.clone().addScaledVector(exitDir, -headLen * 0.22);
@@ -1426,6 +1477,70 @@
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
         geo.computeVertexNormals();
         return geo;
+      }
+
+      function buildGridLines(N, half, is2D, shape, theme) {
+        const verts = [];
+        const cs = (2 * half) / N;
+        const gridElev = 0.0012;
+
+        if (is2D) {
+          if (!shape || shape === 'rect') {
+            for (let k = 0; k <= N; k++) {
+              const p = -half + k * cs;
+              verts.push(p, -half, gridElev, p, half, gridElev);
+              verts.push(-half, p, gridElev, half, p, gridElev);
+            }
+          } else {
+            const seen = new Set();
+            const addEdge = (x1, y1, x2, y2) => {
+              const a = `${x1},${y1}`, b = `${x2},${y2}`;
+              const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              verts.push(
+                -half + x1 * cs, -half + y1 * cs, gridElev,
+                -half + x2 * cs, -half + y2 * cs, gridElev
+              );
+            };
+            for (let u = 0; u < N; u++) {
+              for (let v = 0; v < N; v++) {
+                if (!isCellIn2DShape(u, v, N, shape)) continue;
+                addEdge(u, v, u + 1, v);
+                addEdge(u, v + 1, u + 1, v + 1);
+                addEdge(u, v, u, v + 1);
+                addEdge(u + 1, v, u + 1, v + 1);
+              }
+            }
+          }
+        } else {
+          for (let f = 0; f < 6; f++) {
+            const face = FACES[f];
+            const base = face.n.clone().multiplyScalar(half + gridElev);
+            for (let k = 1; k < N; k++) {
+              const t = -half + k * cs;
+              const a1 = base.clone().addScaledVector(face.r, t).addScaledVector(face.u, -half);
+              const b1 = base.clone().addScaledVector(face.r, t).addScaledVector(face.u, half);
+              verts.push(a1.x, a1.y, a1.z, b1.x, b1.y, b1.z);
+
+              const a2 = base.clone().addScaledVector(face.u, t).addScaledVector(face.r, -half);
+              const b2 = base.clone().addScaledVector(face.u, t).addScaledVector(face.r, half);
+              verts.push(a2.x, a2.y, a2.z, b2.x, b2.y, b2.z);
+            }
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        const mat = new THREE.LineBasicMaterial({
+          color: theme.gridColor,
+          transparent: true,
+          opacity: theme.gridOpacity != null ? theme.gridOpacity : 0.28,
+          depthWrite: false
+        });
+        const lines = new THREE.LineSegments(geo, mat);
+        lines.visible = saveData.showGrid !== false;
+        return { lines, mat };
       }
 
       function getArrowHexColor(arrow, theme, isLayered) {
@@ -1447,13 +1562,18 @@
           const activeCellMap = new Map();
           const tilesMap = new Map();
           let pickMesh = null;
+          let gridObj = null;
+          let edgeMatRef = null;
 
           if (is2D) {
             const plateGeo = new THREE.BoxGeometry(half * 2 + 0.14, half * 2 + 0.14, 0.10);
             const plateMat = new THREE.MeshStandardMaterial({
               color: theme.boardBg,
               roughness: 0.72,
-              metalness: theme.id === 'neon' ? 0.15 : 0.04
+              metalness: theme.id === 'neon' ? 0.15 : 0.04,
+              polygonOffset: true,
+              polygonOffsetFactor: 1,
+              polygonOffsetUnits: 1
             });
             const plate = new THREE.Mesh(plateGeo, plateMat);
             plate.position.z = -0.055;
@@ -1462,9 +1582,13 @@
 
             const edgesGeo = new THREE.EdgesGeometry(plateGeo);
             const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.85 });
+            edgeMatRef = edgesMat;
             const edgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
             edgeLines.position.z = -0.055;
             coreGroup.add(edgeLines);
+
+            gridObj = buildGridLines(N, half, true, puz.shape, theme);
+            coreGroup.add(gridObj.lines);
           } else if (isCore) {
             // Solid inner core cube (or the single cube in Cube Mode)
             const boxGeo = new THREE.BoxGeometry(half * 2, half * 2, half * 2);
@@ -1475,26 +1599,33 @@
               return new THREE.MeshStandardMaterial({
                 color: col,
                 roughness: theme.id === 'paper' || theme.id === 'ink' ? 0.85 : 0.45,
-                metalness: theme.id === 'neon' ? 0.18 : 0.04
+                metalness: theme.id === 'neon' ? 0.18 : 0.04,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1
               });
             });
             const boxMesh = new THREE.Mesh(boxGeo, faceMats);
             coreGroup.add(boxMesh);
             pickMesh = boxMesh;
 
-            const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(half * 2 + 0.004, half * 2 + 0.004, half * 2 + 0.004));
-            const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.92 });
+            const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(half * 2 + 0.003, half * 2 + 0.003, half * 2 + 0.003));
+            const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.88 });
+            edgeMatRef = edgesMat;
             coreGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
+
+            gridObj = buildGridLines(N, half, false, 'rect', theme);
+            coreGroup.add(gridObj.lines);
           } else {
             // Outer peelable shell layer in Layered Mode!
-            // Invisible pick box for O(1) raycasting + peelable surface tiles under every occupied arrow cell!
             const pickGeo = new THREE.BoxGeometry(half * 2, half * 2, half * 2);
             const pickMat = new THREE.MeshBasicMaterial({ visible: false });
             pickMesh = new THREE.Mesh(pickGeo, pickMat);
             coreGroup.add(pickMesh);
 
-            const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(half * 2 + 0.004, half * 2 + 0.004, half * 2 + 0.004));
+            const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(half * 2 + 0.003, half * 2 + 0.003, half * 2 + 0.003));
             const edgesMat = new THREE.LineBasicMaterial({ color: theme.cubeEdgeColor, transparent: true, opacity: 0.55 });
+            edgeMatRef = edgesMat;
             coreGroup.add(new THREE.LineSegments(edgesGeo, edgesMat));
 
             // Create peelable surface tiles for each occupied cell on this outer layer
@@ -1514,7 +1645,10 @@
                   metalness: 0.12,
                   side: THREE.DoubleSide,
                   transparent: true,
-                  opacity: 0.94
+                  opacity: 0.94,
+                  polygonOffset: true,
+                  polygonOffsetFactor: 1,
+                  polygonOffsetUnits: 1
                 });
                 const tile = new THREE.Mesh(TILE_PLANE_GEO, tileMat);
                 const pos = cellToWorld(c.f, c.u, c.v, N, half, 0);
@@ -1530,7 +1664,7 @@
 
           // Build crisp flat-ribbon arrow meshes for this layer
           for (const arrow of arrows) {
-            const pathData = buildArrowPath3D(arrow, N, half, is2D);
+            const pathData = buildArrowPath3D(arrow, N, half, is2D, isLayered);
             const hex = getArrowHexColor(arrow, theme, isLayered);
             const baseColor = new THREE.Color(hex);
             const mat = new THREE.MeshBasicMaterial({
@@ -1569,6 +1703,8 @@
             half,
             isCore,
             pickMesh,
+            gridObj,
+            edgeMatRef,
             activeCellMap,
             tilesMap
           });
@@ -1654,6 +1790,14 @@
                 const f = parseInt(k.split(',')[0], 10);
                 t.mat.color.setHex(saveData.faceTints ? theme.faceColors[f] : tileBase);
               }
+            }
+            if (lr.gridObj) {
+              lr.gridObj.mat.color.setHex(theme.gridColor);
+              lr.gridObj.mat.opacity = theme.gridOpacity != null ? theme.gridOpacity : 0.28;
+              lr.gridObj.lines.visible = saveData.showGrid !== false;
+            }
+            if (lr.edgeMatRef) {
+              lr.edgeMatRef.color.setHex(theme.cubeEdgeColor);
             }
           });
         }
@@ -1914,16 +2058,16 @@
         const shapes = ['rect', 'cross', 'bear', 'heart'];
         let grid, maxLen, layers = 1, shape = 'rect';
         if (mode === '2d') {
-          grid = Math.min(26, 18 + Math.floor(num / 2) * 2);
+          grid = Math.min(28, 20 + Math.floor(num / 2) * 2);
           shape = shapes[num % shapes.length];
-          maxLen = 18;
+          maxLen = 30;
         } else if (mode === 'cube') {
-          grid = Math.min(16, 10 + Math.floor(num / 2) * 2);
-          maxLen = 15;
+          grid = Math.min(18, 12 + Math.floor(num / 2) * 2);
+          maxLen = 28;
         } else {
           layers = num >= 3 ? 3 : 2;
-          grid = Math.min(10, 6 + Math.floor(num / 2) * 2);
-          maxLen = 11;
+          grid = Math.min(12, 8 + Math.floor(num / 2) * 2);
+          maxLen = 16;
         }
         startLevel({
           id: '∞',
@@ -2219,8 +2363,8 @@
       });
 
       const SIZE_OPTIONS = {
-        '2d': [16, 18, 22, 26],
-        'cube': [8, 10, 12, 16],
+        '2d': [16, 20, 24, 28],
+        'cube': [10, 12, 16, 18],
         'layers': [6, 8, 10, 12]
       };
 
@@ -2283,6 +2427,13 @@
           saveData.faceTints ? 'bg-sky-500' : 'bg-slate-600'
         }`;
         tog.firstElementChild.style.transform = saveData.faceTints ? 'translateX(20px)' : 'translateX(0px)';
+
+        const gridTog = document.getElementById('toggle-grid-lines');
+        const gridOn = saveData.showGrid !== false;
+        gridTog.className = `btn-tap w-12 h-7 rounded-full p-1 transition-colors flex items-center ${
+          gridOn ? 'bg-sky-500' : 'bg-slate-600'
+        }`;
+        gridTog.firstElementChild.style.transform = gridOn ? 'translateX(20px)' : 'translateX(0px)';
       }
 
       document.querySelectorAll('.custom-opt-mode').forEach(b => {
@@ -2305,6 +2456,13 @@
         applyTheme(saveData.themeIndex);
       });
 
+      document.getElementById('toggle-grid-lines').addEventListener('click', () => {
+        saveData.showGrid = saveData.showGrid === false;
+        saveProgress();
+        syncCustomModalUI();
+        applyTheme(saveData.themeIndex);
+      });
+
       document.getElementById('btn-customize').addEventListener('click', () => {
         saveData.custom.mode = activeMode;
         syncCustomModalUI();
@@ -2317,8 +2475,8 @@
       document.getElementById('btn-launch-custom').addEventListener('click', () => {
         document.getElementById('modal-custom').classList.add('hidden');
         const c = saveData.custom;
-        const fillTarget = c.diff === 'standard' ? 0.94 : c.diff === 'hard' ? 0.97 : 0.99;
-        const maxLen = c.diff === 'expert' ? 18 : c.diff === 'hard' ? 13 : 9;
+        const fillTarget = c.diff === 'standard' ? 0.96 : c.diff === 'hard' ? 0.98 : 0.99;
+        const maxLen = c.diff === 'expert' ? 34 : c.diff === 'hard' ? 26 : 18;
         const layers = c.mode === 'layers' ? (c.size >= 8 ? 3 : 2) : 1;
 
         startLevel({
